@@ -1028,6 +1028,17 @@
 
             // After auth resolves, rebuild the last local thread (IndexedDB).
             refreshAuth().then(function() {
+                // Sesi guest (tanpa akun) tidak boleh survive browser close.
+                // sessionStorage dibersihkan otomatis saat tab/browser ditutup,
+                // jadi kita gunakannya sebagai penanda: jika flag belum ada,
+                // ini adalah sesi browser baru dan sisa sesi guest dari
+                // sesi sebelumnya di IndexedDB harus dibuang.
+                if (!currentUser && !sessionStorage.getItem('chatbot_guest_session')) {
+                    clearGuestSessions().then(function() {
+                        try { localStorage.removeItem('chatbotai_active_conversation_id'); } catch (e) {}
+                    });
+                }
+                try { sessionStorage.setItem('chatbot_guest_session', '1'); } catch (e) {}
                 restoreLocalHistory();
             });
 
@@ -2077,6 +2088,19 @@ function mmNeedsVisionModel() {
 
             function clearSessions() {
                 return idbWrite(IDB_SESSIONS, function(store) { store.clear(); });
+            }
+
+            // Menghapus hanya sesi milik guest (owner === 'guest') dari IndexedDB.
+            // Sesi akun (owner === 'user:<id>') tetap dipertahankan sehingga signing
+            // in kembali akan menampilkan riwayat akun.
+            function clearGuestSessions() {
+                return idbReadAll(IDB_SESSIONS).then(function(all) {
+                    (all || []).forEach(function(s) {
+                        if (s && s.owner === 'guest') {
+                            deleteSession(s.id);
+                        }
+                    });
+                });
             }
 
             // One-time: adopt a thread created before the session store existed, so
