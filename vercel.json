@@ -18,6 +18,9 @@
     },
     "api/title.ts": {
       "maxDuration": 10
+    },
+    "api/[...path].ts": {
+      "maxDuration": 300
     }
   },
   "rewrites": [

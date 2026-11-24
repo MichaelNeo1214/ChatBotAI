@@ -124,6 +124,20 @@ function parseModelMap(raw: string): Readonly<Record<string, string>> {
 
 const providerApiKey = str('AI_API_KEY', '');
 
+function parseBool(name: string, fallback: boolean): boolean {
+  const raw = str(name, fallback ? 'true' : 'false');
+  const value = raw.trim().toLowerCase();
+  if (value === 'true' || value === '1' || value === 'yes' || value === 'on') return true;
+  if (value === 'false' || value === '0' || value === 'no' || value === 'off') return false;
+  return fallback;
+}
+
+/** Lazily validated by the BYOK module; config just holds the raw base64 string. */
+export function byokEncryptionKey(): string | undefined {
+  const raw = str('BYOK_ENCRYPTION_KEY', '');
+  return raw === '' ? undefined : raw;
+}
+
 export const config = {
   env: str('NODE_ENV', 'development'),
   port: int('PORT', 3000),
@@ -175,6 +189,33 @@ export const config = {
     perIp: positiveInt('CHAT_RATE_LIMIT_PER_IP', 10),
   },
 
+  /** Platform-free tier caps (per-user, sliding window enforced by the gateway). */
+  platformFree: {
+    dailyMessageCap: positiveInt('PLATFORM_FREE_DAILY_MESSAGE_CAP', 50),
+    maxConcurrent: positiveInt('PLATFORM_FREE_MAX_CONCURRENT', 2),
+  },
+
+  /** Dynamic feature flags. Admin can override at runtime via the Admin API. */
+  featureFlags: {
+    imageGeneration: parseBool('ENABLE_IMAGE_GENERATION', true),
+    webSearch: parseBool('ENABLE_WEB_SEARCH', true),
+    temporaryChat: parseBool('ENABLE_TEMPORARY_CHAT', true),
+    memory: parseBool('ENABLE_MEMORY', true),
+    scheduledTasks: parseBool('ENABLE_SCHEDULED_TASKS', true),
+    voiceMode: parseBool('ENABLE_VOICE_MODE', true),
+    projects: parseBool('ENABLE_PROJECTS', true),
+    customAssistants: parseBool('ENABLE_CUSTOM_ASSISTANTS', true),
+    codeInterpreter: parseBool('ENABLE_CODE_INTERPRETER', true),
+  },
+
+  /**
+   * How long a Temporary Chat survives before it is purged.
+   *
+   * Temporary Chat is a retention policy, not "never stored": the rows exist so
+   * the session can be continued, and are deleted once this window passes.
+   */
+  temporaryChatRetentionHours: positiveInt('TEMPORARY_CHAT_RETENTION_HOURS', 24),
+
   corsOrigins: str('CORS_ORIGINS', 'http://localhost:3000,http://127.0.0.1:3000,https://chat.michaelap.my.id')
     .split(',')
     .map((origin) => origin.trim())
@@ -182,6 +223,70 @@ export const config = {
 
   /** See parseTrustProxy. Only enable behind a proxy you control. */
   trustProxy: parseTrustProxy(str('TRUST_PROXY', 'false')),
+
+  /** Raw base64 BYOK master key (validated lazily by src/security/byok.ts). */
+  byokEncryptionKey: byokEncryptionKey(),
+
+  /**
+   * Web search and page reading.
+   *
+   * `provider` selects an adapter; "auto" uses whichever API key is present and
+   * otherwise falls back to DuckDuckGo Lite, which needs no credentials. That
+   * fallback is why search works on a fresh clone.
+   */
+  search: {
+    provider: str('SEARCH_PROVIDER', 'auto').toLowerCase(),
+    tavilyApiKey: str('TAVILY_API_KEY', ''),
+    braveApiKey: str('BRAVE_API_KEY', ''),
+    serperApiKey: str('SERPER_API_KEY', ''),
+    searxngUrl: str('SEARXNG_URL', '').replace(/\/+$/, ''),
+    timeoutMs: positiveInt('SEARCH_TIMEOUT_MS', 12_000),
+    maxResults: positiveInt('SEARCH_MAX_RESULTS', 8),
+    /** Pages read per research subtopic. */
+    researchPagesPerSubtopic: positiveInt('RESEARCH_PAGES_PER_SUBTOPIC', 2),
+    researchMaxSubtopics: positiveInt('RESEARCH_MAX_SUBTOPICS', 5),
+  },
+
+  /**
+   * Image generation and editing.
+   *
+   * Image work is metered and paid for separately from chat, so it never falls
+   * back to the chat key. With no key here and no user key, the app renders a
+   * deterministic placeholder (only in the documented offline mode) or explains
+   * which key is missing — it never spends a credential it was not given.
+   */
+  images: {
+    /** Deployment credential for image calls; empty means "users bring their own". */
+    apiKey: str('IMAGE_API_KEY', ''),
+    provider: str('IMAGE_PROVIDER', 'openai').toLowerCase(),
+    /** Optional model id; empty means the adapter's own default. */
+    model: str('IMAGE_MODEL', ''),
+    /** Optional base URL override for a self-hosted OpenAI-compatible endpoint. */
+    baseUrl: str('IMAGE_BASE_URL', '').replace(/\/+$/, ''),
+    /** Hard ceiling on one batch, regardless of what a client asks for. */
+    maxBatch: Math.min(4, positiveInt('IMAGE_MAX_BATCH', 4)),
+    /** Decoded bytes accepted for one uploaded image (base64 inflates this by 4/3). */
+    maxUploadBytes: positiveInt('IMAGE_MAX_UPLOAD_BYTES', 8 * 1024 * 1024),
+  },
+
+  /**
+   * The deployment's own credential for the platform-free pool.
+   *
+   * OPENROUTER_API_KEY wins when set so a deployment can serve the free pool on
+   * a dedicated key while AI_API_KEY stays pointed at another vendor. When it is
+   * absent the boot provider's key is reused, which is the common shape.
+   */
+  openrouterApiKey: str('OPENROUTER_API_KEY', providerApiKey),
+
+  /**
+   * Whether a BYOK model whose stored credential is unusable may fall back to
+   * the platform-free pool.
+   *
+   * Off by default: a user who picked their own key must not silently spend the
+   * deployment's quota, and the client is told `byok_key_unavailable` instead.
+   * The reverse never happens — a platform-free turn never borrows a user key.
+   */
+  allowByokFallbackToFree: parseBool('ALLOW_BYOK_FALLBACK_TO_FREE', false),
 } as const;
 
 /**

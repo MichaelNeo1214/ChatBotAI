@@ -32,6 +32,22 @@ export interface ChatParameters {
   topP?: number;
   /** Upper bound on generated tokens. */
   maxTokens?: number;
+  /** Penalises tokens by how often they already appeared, -2 to 2. */
+  frequencyPenalty?: number;
+  /** Penalises tokens that already appeared at all, -2 to 2. */
+  presencePenalty?: number;
+  /** Best-effort determinism hint; providers that ignore it still accept it. */
+  seed?: number;
+  /** Asks the provider for a JSON object rather than prose, when supported. */
+  jsonMode?: boolean;
+  /**
+   * Client preference for incremental output.
+   *
+   * The chat endpoints themselves are Server-Sent Events, so a request that
+   * asks for `false` is rejected by the route instead of being silently
+   * streamed anyway — see routes/chat.ts.
+   */
+  streaming?: boolean;
 }
 
 export interface ChatRequest {

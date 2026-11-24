@@ -11,27 +11,54 @@ const MAX_TITLE_LENGTH = 60;
  */
 const NOW_MS = `strftime('%Y-%m-%d %H:%M:%f', 'now')`;
 
+/**
+ * Ownership predicate for the legacy chat API.
+ *
+ * The new schema splits ownership in two: `user_id` for an account, and
+ * `anonymous_id` for the browser id that lets someone chat before signing up.
+ * The middleware already resolves which one applies to a request, so matching
+ * both with the same value keeps these call sites unchanged.
+ */
+const OWNER_MATCH = `(user_id = ? OR anonymous_id = ?)`;
+
+/** Columns the chat API returns, with the owner and model under their old names. */
+const SELECT_CONVERSATION = `
+  SELECT *, COALESCE(user_id, anonymous_id) AS owner_id, model_id AS model
+  FROM conversations`;
+
 const statements = {
+  // The subselects classify the supplied owner against `users`: an account id
+  // fills user_id and leaves anonymous_id NULL, and a guest id does the reverse.
   insertConversation: db.prepare(
-    `INSERT INTO conversations (id, owner_id, title, model) VALUES (?, ?, ?, ?)`,
+    `INSERT INTO conversations (id, user_id, anonymous_id, title, model_id)
+     VALUES (
+       ?,
+       (SELECT id FROM users WHERE id = ?),
+       CASE WHEN EXISTS (SELECT id FROM users WHERE id = ?) THEN NULL ELSE ? END,
+       ?, ?
+     )`,
   ),
   listConversations: db.prepare(
-    `SELECT * FROM conversations WHERE owner_id = ? ORDER BY updated_at DESC LIMIT ?`,
+    `${SELECT_CONVERSATION}
+     WHERE ${OWNER_MATCH} AND deleted_at IS NULL
+     ORDER BY updated_at DESC LIMIT ?`,
   ),
   getConversation: db.prepare(
-    `SELECT * FROM conversations WHERE id = ? AND owner_id = ?`,
+    `${SELECT_CONVERSATION} WHERE id = ? AND ${OWNER_MATCH} AND deleted_at IS NULL`,
   ),
   renameConversation: db.prepare(
-    `UPDATE conversations SET title = ?, updated_at = ${NOW_MS} WHERE id = ? AND owner_id = ?`,
+    `UPDATE conversations SET title = ?, updated_at = ${NOW_MS}
+     WHERE id = ? AND ${OWNER_MATCH} AND deleted_at IS NULL`,
   ),
   touchConversation: db.prepare(
     `UPDATE conversations SET updated_at = ${NOW_MS} WHERE id = ?`,
   ),
   deleteConversation: db.prepare(
-    `DELETE FROM conversations WHERE id = ? AND owner_id = ?`,
+    `DELETE FROM conversations WHERE id = ? AND ${OWNER_MATCH}`,
   ),
   insertMessage: db.prepare(
-    `INSERT INTO messages (id, conversation_id, role, content) VALUES (?, ?, ?, ?)`,
+    `INSERT INTO messages (id, conversation_id, role, content, status)
+     VALUES (?, ?, ?, ?, 'completed')`,
   ),
   listMessages: db.prepare(
     `SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at, rowid`,
@@ -55,6 +82,8 @@ export function createConversation(
   statements.insertConversation.run(
     id,
     ownerId,
+    ownerId,
+    ownerId,
     options.title ?? 'New chat',
     options.model ?? DEFAULT_MODEL_LABEL,
   );
@@ -64,21 +93,21 @@ export function createConversation(
 }
 
 export function listConversations(ownerId: string, limit = 50): ConversationRow[] {
-  return statements.listConversations.all(ownerId, limit) as unknown as ConversationRow[];
+  return statements.listConversations.all(ownerId, ownerId, limit) as unknown as ConversationRow[];
 }
 
 export function getConversation(id: string, ownerId: string): ConversationRow | undefined {
-  return statements.getConversation.get(id, ownerId) as unknown as
+  return statements.getConversation.get(id, ownerId, ownerId) as unknown as
     | ConversationRow
     | undefined;
 }
 
 export function renameConversation(id: string, ownerId: string, title: string): boolean {
-  return statements.renameConversation.run(title, id, ownerId).changes > 0;
+  return statements.renameConversation.run(title, id, ownerId, ownerId).changes > 0;
 }
 
 export function deleteConversation(id: string, ownerId: string): boolean {
-  return statements.deleteConversation.run(id, ownerId).changes > 0;
+  return statements.deleteConversation.run(id, ownerId, ownerId).changes > 0;
 }
 
 export function listMessages(conversationId: string): MessageRow[] {

@@ -44,6 +44,9 @@
             <div class="sidebar-top">
                 <span class="sidebar-brand" data-i18n="brandName">ChatBot</span>
                 <div class="sidebar-top-actions">
+                    <button class="btn-header-action" id="btnCollapseSidebar" aria-label="Collapse sidebar" aria-expanded="true" title="Collapse sidebar">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="m15 9-3 3 3 3"/></svg>
+                    </button>
                     <button class="btn-header-action" id="btnSearchPopup" aria-label="Search conversations">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                     </button>
@@ -57,6 +60,18 @@
 
         <nav class="chat-history" id="chatHistory" aria-label="Chat history">
             <!-- Conversation list is rendered by js/script.js and persisted in localStorage -->
+        </nav>
+
+        <!-- Workspace navigation entries (Section 26.1) -->
+        <nav class="workspace-nav" id="workspaceNav" aria-label="Workspace">
+            <button class="workspace-item" id="wsMemory" type="button" aria-label="Memory">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c3.335 0 6.329 1.058 8.74 2.828a1 1 0 1 1-1.48 1.338C19.111 5.243 16.4 4 13.5 4c-1.133 0-2.167.38-3.023 1.062a1 1 0 0 1-1.072-1.072C8.933 4.38 7.9 4 6.767 4c-1.133 0-2.167.38-3.023 1.062a1 1 0 0 1-1.072-1.072C2.067 5.38 1 6.533 1 8v8c0 1.467 1.067 2.62 2.533 2.895a1 1 0 0 1 .888 1.136c.053.156.081.323.081.5v.5c0 1.467 1.067 2.62 2.533 2.895a1 1 0 0 1 .888 1.136c.053.156.081.323.081.5v.5c0 1.467 1.067 2.62 2.533 2.895a1 1 0 0 1 .888 1.136c.053.156.081.323.081.5v.5c0 1.467 1.067 2.62 2.533 2.895a1 1 0 0 1 .888 1.136c.053.156.081.323.081.5v.5c0 1.467 1.067 2.62 2.533 2.895a1 1 0 0 1 .888 1.136c.053.156.081.323.081.5h.5c0 1.467 1.067 2.62 2.533 2.895a1 1 0 0 1 .888 1.136c.053.156.081.323.081.5V22h4v-.5c0 1.467 1.067 2.62 2.533 2.895a1 1 0 0 1 .888 1.136c.053.156.081.323.081.5v.5c0 1.467 1.067 2.62 2.533 2.895a1 1 0 0 1 .888 1.136c.053.156.081.323.081.5v.5c0 1.467 1.067 2.62 2.533 2.895a1 1 0 0 1 .888 1.136c.053.156.081.323.081.5h.5c0 1.467 1.067 2.62 2.533 2.895a1 1 0 0 1 .888 1.136c.053.156.081.323.081.5V22h2v-1.5c0 1.467 1.067 2.62 2.533 2.895a1 1 0 0 1 .888 1.136c.053.156.081.323.081.5v.5c0 1.467 1.067 2.62 2.533 2.895a1 1 0 0 1 .888 1.136c.053.156.081.323.081.5v.5c0 1.467 1.067 2.62 2.533 2.895a1 1 0 0 1 .888 1.136c.053.156.081.323.081.5V22h2v-1.5c0 1.467 1.067 2.62 2.533 2.895a1 1 0 0 1 .888 1.136c.053.156.081.323.081.5v.5c0 1.467 1.067 2.62 2.533 2.895a1 1 0 0 1 .888 1.136c.053.156.081.323.081.5V22h2v-1c0-1.467 1.067-2.62 2.533-2.895a1 1 0 0 1 1.48-1.338c2.412-1.77 5.407-2.828 8.74-2.828 3.335 0 6.329-1.058 8.74-2.828a1 1 0 1 1 1.48 1.338c-2.412 1.77-5.407 2.828-8.74 2.828-1.95 0-3.723-.567-5.224-1.566a1 1 0 0 1-1.032-1.13c-.04-.15-.06-.313-.06-.5v-.5c0-1.467-1.067-2.62-2.533-2.895a1 1 0 0 1-.888-1.136c-.053-.156-.081-.323-.081-.5v-.5c0-1.467-1.067-2.62-2.533-2.895a1 1 0 0 1-.888-1.136c-.053-.156-.081-.323-.081-.5v-.5c0-1.467-1.067-2.62-2.533-2.895a1 1 0 0 1-.888-1.136c-.053-.156-.081-.323-.081-.5v-.5c0-1.467-1.067-2.62-2.533-2.895a1 1 0 0 1-.888-1.136c-.053-.156-.081-.323-.081-.5v-.5c0-1.467-1.067-2.62-2.533-2.895a1 1 0 0 1-.888-1.136c-.053-.156-.081-.323-.081-.5h-.5c0-1.467-1.067-2.62-2.533-2.895a1 1 0 0 1-.888-1.136c-.053-.156-.081-.323-.081-.5v-.5c0-1.467-1.067-2.62-2.533-2.895a1 1 0 0 1-.888-1.136c-.053-.156-.081-.323-.081-.5v-.5c0-1.467-1.067-2.62-2.533-2.895a1 1 0 0 1-.888-1.136c-.053-.156-.081-.323-.081-.5H3v1.5c0-1.467-1.067-2.62-2.533-2.895a1 1 0 0 1-.888-1.136c-.053-.156-.081-.323-.081-.5V8c0-1.467 1.067-2.62 2.533-2.895a1 1 0 0 1 1.48-1.338c2.412-1.77 5.407-2.828 8.74-2.828Z"/></svg>
+                <span>Memory</span>
+            </button>
+            <button class="workspace-item" id="wsImageLibrary" type="button" aria-label="Image library">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                <span>Image Library</span>
+            </button>
         </nav>
 
         <div class="sidebar-footer">
@@ -117,6 +132,24 @@
         <div class="topbar">
             <div class="topbar-spacer"></div>
             <div class="topbar-right">
+                <button class="btn-icon" id="btnTempChat" aria-pressed="false" aria-label="Temporary chat" title="Temporary chat — not kept in history">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path d="m3 3 18 18"/></svg>
+                </button>
+                <button class="btn-icon" id="btnForkChat" aria-label="Fork conversation" title="Fork this conversation">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M6 9v6"/><path d="M18 9a9 9 0 0 1-9 9"/></svg>
+                </button>
+                <div class="export-menu-wrap">
+                    <button class="btn-icon" id="btnExportMenu" aria-label="Export conversation" title="Export conversation" aria-haspopup="menu" aria-expanded="false">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    </button>
+                    <div class="export-menu" id="exportMenu" role="menu" hidden>
+                        <button class="export-option" type="button" role="menuitem" data-export="json">JSON<span class="export-hint">full message tree</span></button>
+                        <button class="export-option" type="button" role="menuitem" data-export="markdown">Markdown<span class="export-hint">.md</span></button>
+                        <button class="export-option" type="button" role="menuitem" data-export="txt">Plain text<span class="export-hint">.txt</span></button>
+                        <button class="export-option" type="button" role="menuitem" data-export="html">HTML<span class="export-hint">.html</span></button>
+                        <button class="export-option" type="button" role="menuitem" data-export="pdf">PDF<span class="export-hint">.pdf</span></button>
+                    </div>
+                </div>
                 <button class="btn-icon" id="btnThemeToggle" aria-label="Toggle theme" title="Toggle dark / light mode">
                     <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
                     <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
@@ -125,6 +158,14 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
                 </button>
             </div>
+        </div>
+
+        <!-- Temporary Chat banner: the session is excluded from history and is
+             deleted once its retention window passes. -->
+        <div class="temp-banner" id="tempBanner" role="status" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path d="m3 3 18 18"/></svg>
+            <span class="temp-banner-text">Temporary chat — this conversation stays out of your history and is deleted when the session ends.</span>
+            <button class="temp-banner-exit" id="btnExitTemp" type="button">Turn off</button>
         </div>
 
         <!-- Chat Area -->
@@ -174,6 +215,81 @@
         <!-- Input -->
         <div class="input-area">
             
+            <div class="ws-panel ws-filters" id="searchFilters" hidden aria-label="Search filters">
+                <div class="ws-field">
+                    <label class="ws-label" for="searchMode">Type</label>
+                    <select class="custom-select ws-select" id="searchMode">
+                        <option value="web">Web</option>
+                        <option value="news">News</option>
+                        <option value="images">Images</option>
+                    </select>
+                </div>
+                <div class="ws-field">
+                    <label class="ws-label" for="searchDateRange">Published</label>
+                    <select class="custom-select ws-select" id="searchDateRange">
+                        <option value="any">Any time</option>
+                        <option value="day">Past day</option>
+                        <option value="week">Past week</option>
+                        <option value="month">Past month</option>
+                        <option value="year">Past year</option>
+                        <option value="custom">Custom range</option>
+                    </select>
+                </div>
+                <div class="ws-field" id="searchCustomRange" hidden>
+                    <label class="ws-label" for="searchFrom">From</label>
+                    <input class="ws-input" type="date" id="searchFrom">
+                    <label class="ws-label" for="searchTo">To</label>
+                    <input class="ws-input" type="date" id="searchTo">
+                </div>
+                <div class="ws-field ws-field-wide">
+                    <label class="ws-label" for="searchDomains">Only these domains</label>
+                    <input class="ws-input" type="text" id="searchDomains" placeholder="arxiv.org, nature.com" aria-label="Only these domains">
+                </div>
+                <div class="ws-field ws-field-wide">
+                    <label class="ws-label" for="searchExcludeDomains">Exclude domains</label>
+                    <input class="ws-input" type="text" id="searchExcludeDomains" placeholder="pinterest.com" aria-label="Exclude domains">
+                </div>
+                <div class="ws-actions">
+                    <button class="btn primary" id="searchFiltersApply" type="button">Apply</button>
+                    <button class="btn" id="searchFiltersReset" type="button">Reset</button>
+                </div>
+            </div>
+
+            <div class="ws-panel ws-results" id="searchResultsPanel" hidden aria-labelledby="searchResultsTitle">
+                <header class="ws-head">
+                    <h2 id="searchResultsTitle">Web results</h2>
+                    <span class="ws-meta" id="searchResultsMeta" role="status" aria-live="polite"></span>
+                    <button class="btn-close-settings" id="searchResultsClose" type="button" aria-label="Hide web results">
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
+                </header>
+                <ol class="ws-cards" id="searchResults"></ol>
+            </div>
+
+            <div class="ws-panel ws-progress" id="researchProgressPanel" hidden aria-labelledby="researchPhase">
+                <header class="ws-head">
+                    <h2 id="researchPhase">Deep research</h2>
+                    <span class="ws-meta" id="researchMeta" role="status" aria-live="polite"></span>
+                    <button class="btn-close-settings" id="researchPanelClose" type="button" aria-label="Hide research panel">
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
+                </header>
+                <div class="ws-bar">
+                    <div class="ws-bar-fill" id="researchProgressBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Research progress"></div>
+                </div>
+                <p class="ws-step" id="researchStep" role="status" aria-live="polite"></p>
+                <ol class="ws-plan" id="researchPlan"></ol>
+                <div class="ws-actions">
+                    <button class="btn" id="researchCancel" type="button">Stop research</button>
+                    <button class="btn" id="researchHistory" type="button">History</button>
+                </div>
+                <div class="ws-report" id="researchReport"></div>
+                <div class="ws-actions" id="researchExport" hidden>
+                    <button class="btn" id="researchExportPdf" type="button">Export PDF</button>
+                    <button class="btn" id="researchExportDocx" type="button">Export DOCX</button>
+                </div>
+            </div>
+
             <div class="input-wrapper">
     <div class="input-box">
         <div class="file-preview-area" id="filePreviewArea" hidden></div>
@@ -211,10 +327,44 @@
                             <span class="plus-name" data-i18n="voiceMessage">Voice message</span>
                         </button>
 
+                        <button class="plus-option" aria-label="Files and knowledge base" id="btnKnowledge">
+                            <span class="plus-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg></span>
+                            <span class="plus-name">Files &amp; knowledge</span>
+                        </button>
+
                         <button class="plus-option" aria-label="Create Image" id="btnCreateImage">
                             <span class="plus-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></span>
                             <span class="plus-name" data-i18n="createImage">Create Image</span>
                         </button>
+
+                        <button class="plus-option" aria-label="Open image studio" id="btnGenerateImage">
+                            <span class="plus-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="4"/></svg></span>
+                            <span class="plus-name">Generate image…</span>
+                        </button>
+
+                        <button class="plus-option" aria-label="Edit an image" id="btnEditImage">
+                            <span class="plus-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
+                            <span class="plus-name">Edit image…</span>
+                        </button>
+
+                        <div class="plus-option-wrapper">
+                            <button class="plus-option" aria-label="Image analysis mode" data-submenu="visionSubmenu">
+                                <span class="plus-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></span>
+                                <span class="plus-name">Vision mode</span>
+                                <svg class="plus-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>
+                            </button>
+                            <div class="plus-submenu" id="visionSubmenu">
+                                <button class="dropdown-item" data-vision="general">Describe &amp; answer</button>
+                                <button class="dropdown-item" data-vision="ocr">Extract text (OCR)</button>
+                                <button class="dropdown-item" data-vision="screenshot">Screenshot analysis</button>
+                                <button class="dropdown-item" data-vision="chart">Chart reading</button>
+                                <button class="dropdown-item" data-vision="diagram">Diagram reading</button>
+                                <button class="dropdown-item" data-vision="document">Scanned document</button>
+                                <button class="dropdown-item" data-vision="graph">Graph reading</button>
+                                <button class="dropdown-item" data-vision="product">Product photo</button>
+                                <button class="dropdown-item" data-vision="compare">Compare images</button>
+                            </div>
+                        </div>
 
                         <div class="plus-option-wrapper">
                             <button class="plus-option" aria-label="Skills" data-submenu="skillSubmenu">
@@ -232,8 +382,25 @@
                         </div>
                     </div>
                 </div>
+                <button class="btn-tool ws-toggle" id="btnWebSearch" type="button" aria-pressed="false" aria-label="Web search" title="Search the web before answering">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/><path d="M2 11h18"/></svg>
+                    <span class="ws-toggle-label">Web</span>
+                </button>
+                <button class="btn-tool ws-toggle" id="btnDeepResearch" type="button" aria-pressed="false" aria-label="Deep research" title="Run multi-step research with citations">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M6.5 15h11"/></svg>
+                    <span class="ws-toggle-label">Research</span>
+                </button>
+                <button class="btn-tool" id="btnSearchFilters" type="button" aria-expanded="false" aria-controls="searchFilters" aria-label="Search filters" title="Search filters">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+                </button>
             </div>
             <div class="input-actions-right">
+                <div class="kb-select-wrap" id="kbWrap" hidden>
+                    <select class="kb-select" id="kbSelect" aria-label="Knowledge base used to answer this message"></select>
+                    <button class="btn-tool kb-manage" id="btnKnowledgeFiles" type="button" aria-label="Manage files and knowledge bases" title="Manage files and knowledge bases">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
+                    </button>
+                </div>
                 <div class="model-selector-wrap input-model-wrap">
                     <button class="model-selector input-model-selector" id="btnModelDropdown">
                         <span class="model-selector-label" id="currentModel">OpenRouter Free</span>
@@ -288,6 +455,343 @@
             <div class="input-footer">ChatBot AI can make mistakes. Check important info.</div>
         </div>
     </main>
+
+    <!-- Share Dialog -->
+    <div class="share-dialog-overlay" id="shareDialog" role="dialog" aria-modal="true" aria-labelledby="shareDialogTitle" hidden>
+        <div class="share-dialog">
+            <div class="share-dialog-head">
+                <h2 id="shareDialogTitle">Share conversation</h2>
+                <button class="btn-close-settings" id="shareDialogClose" type="button" aria-label="Close share dialog">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </div>
+            <p class="setting-desc">A link lets anyone who has it read this conversation. Email addresses, phone numbers and card numbers are masked.</p>
+            <form class="share-dialog-form">
+                <div class="setting-row">
+                    <span class="setting-label">Visibility</span>
+                    <div class="select-wrapper">
+                        <select class="custom-select" id="shareVisibility">
+                            <option value="public">Anyone with the link</option>
+                            <option value="password_protected">Password protected</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="setting-row setting-row-column">
+                    <span class="setting-label">Password (when protected)</span>
+                    <input type="password" class="settings-textarea share-password" id="sharePassword" placeholder="At least 4 characters" autocomplete="off">
+                </div>
+                <div class="share-dialog-actions">
+                    <button class="btn primary" id="shareCreate" type="button">Create link</button>
+                </div>
+            </form>
+            <div class="share-result" id="shareResult" hidden>
+                <div class="share-link-row">
+                    <input type="text" class="share-link-input" id="shareLink" readonly aria-label="Share link">
+                    <button class="btn" id="shareCopy" type="button">Copy link</button>
+                </div>
+            </div>
+            <div class="share-status" id="shareStatus" role="status" aria-live="polite"></div>
+        </div>
+    </div>
+
+    <!-- Files & Knowledge Drawer -->
+    <div class="kb-overlay" id="knowledgeDrawer" hidden>
+        <aside class="kb-panel" role="dialog" aria-modal="true" aria-label="Files and knowledge bases">
+            <header class="kb-head">
+                <h2>Files &amp; knowledge</h2>
+                <button class="btn-close-settings" id="knowledgeClose" type="button" aria-label="Close files and knowledge">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+
+            <div class="kb-tabs" role="tablist" aria-label="Files and knowledge sections">
+                <button class="kb-tab active" id="kbTabFiles" type="button" role="tab" aria-selected="true" aria-controls="kbFilesPanel">Files</button>
+                <button class="kb-tab" id="kbTabBases" type="button" role="tab" aria-selected="false" aria-controls="kbBasesPanel">Knowledge bases</button>
+            </div>
+
+            <section class="kb-body" id="kbFilesPanel" role="tabpanel" aria-labelledby="kbTabFiles">
+                <div class="kb-drop" id="knowledgeDropZone" role="button" tabindex="0" aria-label="Drop files here, or press Enter to browse">
+                    <strong>Drop files here</strong>
+                    <span>or click to browse</span>
+                    <small>PDF · DOCX · XLSX · PPTX · TXT · MD · CSV · JSON · code · images · audio · video</small>
+                </div>
+                <input type="file" id="knowledgeFileInput" multiple hidden
+                       accept=".pdf,.docx,.xlsx,.pptx,.txt,.md,.csv,.json,.py,.js,.ts,.html,.css,.png,.jpg,.jpeg,.webp,.mp3,.wav,.m4a,.mp4,.mov,.webm">
+
+                <div class="kb-row">
+                    <label class="kb-label" for="knowledgeExpiry">Keep files for</label>
+                    <select class="custom-select kb-expiry" id="knowledgeExpiry">
+                        <option value="">Forever</option>
+                        <option value="24">1 day</option>
+                        <option value="168">7 days</option>
+                        <option value="720">30 days</option>
+                    </select>
+                </div>
+
+                <div class="kb-uploads" id="knowledgeUploads" hidden></div>
+                <div class="kb-list" id="knowledgeFiles"></div>
+            </section>
+
+            <section class="kb-body" id="kbBasesPanel" role="tabpanel" aria-labelledby="kbTabBases" hidden>
+                <div class="kb-row">
+                    <input type="text" class="kb-input" id="knowledgeBaseName" placeholder="New knowledge base name" maxlength="120" aria-label="New knowledge base name">
+                    <button class="btn primary kb-create" id="knowledgeCreateBase" type="button">Create</button>
+                </div>
+                <div class="kb-list" id="knowledgeBases"></div>
+            </section>
+
+            <div class="kb-status" id="knowledgeStatus" role="status" aria-live="polite"></div>
+        </aside>
+    </div>
+
+    <!-- Page preview -->
+    <div class="kb-overlay" id="knowledgePreview" hidden>
+        <div class="kb-preview" role="dialog" aria-modal="true" aria-label="File preview">
+            <header class="kb-head">
+                <h2>Preview</h2>
+                <button class="btn-close-settings" id="knowledgePreviewClose" type="button" aria-label="Close preview">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+            <div class="kb-preview-body" id="knowledgePreviewBody"></div>
+        </div>
+    </div>
+
+    <!-- Image studio: generation, masked editing, crop/resize/format, versions -->
+    <div class="im-overlay" id="imageStudio" hidden>
+        <div class="im-modal" role="dialog" aria-modal="true" aria-labelledby="imageStudioTitle">
+            <header class="im-head">
+                <h2 id="imageStudioTitle">Image studio</h2>
+                <button class="btn-close-settings" id="imageStudioClose" type="button" aria-label="Close image studio">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+
+            <div class="im-tabs" role="tablist" aria-label="Image studio sections">
+                <button class="im-tab active" id="imageTabGenerate" type="button" role="tab" aria-selected="true" aria-controls="imagePanelGenerate">Generate</button>
+                <button class="im-tab" id="imageTabEdit" type="button" role="tab" aria-selected="false" aria-controls="imagePanelEdit">Edit</button>
+            </div>
+
+            <section class="im-body" id="imagePanelGenerate" role="tabpanel" aria-labelledby="imageTabGenerate">
+                <label class="im-label" for="imagePrompt">Prompt</label>
+                <textarea class="im-textarea" id="imagePrompt" rows="3" maxlength="4000" placeholder="A lighthouse at dusk, long exposure"></textarea>
+
+                <div class="im-grid">
+                    <div class="im-field">
+                        <label class="im-label" for="imageAspect">Aspect ratio</label>
+                        <select class="custom-select" id="imageAspect">
+                            <option value="1:1">1:1</option>
+                            <option value="16:9">16:9</option>
+                            <option value="9:16">9:16</option>
+                            <option value="4:3">4:3</option>
+                            <option value="3:4">3:4</option>
+                        </select>
+                    </div>
+                    <div class="im-field">
+                        <label class="im-label" for="imageResolution">Resolution</label>
+                        <select class="custom-select" id="imageResolution">
+                            <option value="standard">Standard</option>
+                            <option value="hd" selected>HD</option>
+                            <option value="max">Max</option>
+                        </select>
+                    </div>
+                    <div class="im-field">
+                        <label class="im-label" for="imageCount">Images</label>
+                        <select class="custom-select" id="imageCount">
+                            <option value="1" selected>1</option>
+                            <option value="2">2</option>
+                            <option value="3">3</option>
+                            <option value="4">4</option>
+                        </select>
+                    </div>
+                    <div class="im-field">
+                        <label class="im-label" for="imageStyle">Style</label>
+                        <select class="custom-select" id="imageStyle">
+                            <option value="none">None</option>
+                            <option value="photographic">Photographic</option>
+                            <option value="illustration">Illustration</option>
+                            <option value="digital-art">Digital art</option>
+                            <option value="watercolor">Watercolour</option>
+                            <option value="three-d">3D render</option>
+                            <option value="anime">Anime</option>
+                            <option value="minimal">Minimal</option>
+                            <option value="cinematic">Cinematic</option>
+                        </select>
+                    </div>
+                    <div class="im-field">
+                        <label class="im-label" for="imageProvider">Provider</label>
+                        <select class="custom-select" id="imageProvider">
+                            <option value="">Automatic</option>
+                            <option value="openai">OpenAI</option>
+                            <option value="google">Google Gemini</option>
+                            <option value="openrouter">OpenRouter</option>
+                            <option value="together">Together AI</option>
+                            <option value="fireworks">Fireworks AI</option>
+                            <option value="xai">xAI</option>
+                            <option value="custom">Custom endpoint</option>
+                        </select>
+                    </div>
+                </div>
+
+                <label class="im-check" for="imageEnhance">
+                    <input type="checkbox" id="imageEnhance">
+                    <span>Enhance the prompt before generating</span>
+                </label>
+
+                <div class="im-actions">
+                    <button class="btn primary" id="imageGenerate" type="button">Generate</button>
+                    <button class="btn" id="imageUseReference" type="button">Use reference image</button>
+                    <input type="file" id="imageReferenceInput" accept="image/png,image/jpeg,image/webp" hidden>
+                    <button class="btn" id="imageLibraryOpen" type="button">Image library</button>
+                    <span class="im-meta" id="imageReferenceName" role="status" aria-live="polite"></span>
+                </div>
+
+                <p class="im-status" id="imageStatus" role="status" aria-live="polite"></p>
+                <div class="im-results" id="imageResults"></div>
+            </section>
+
+            <section class="im-body" id="imagePanelEdit" role="tabpanel" aria-labelledby="imageTabEdit" hidden>
+                <div class="im-actions">
+                    <button class="btn" id="imagePickFile" type="button">Choose image</button>
+                    <input type="file" id="imageEditFile" accept="image/png,image/jpeg,image/webp" hidden>
+                    <span class="im-meta" id="imageEditName" role="status" aria-live="polite"></span>
+                </div>
+
+                <p class="im-hint">Paint the area to change. White marks are sent as the mask for inpainting, outpainting and object removal.</p>
+                <div class="im-canvas-wrap">
+                    <canvas id="imageMaskCanvas" width="512" height="512" aria-label="Mask editor: paint the area to change"></canvas>
+                </div>
+
+                <div class="im-grid">
+                    <div class="im-field">
+                        <label class="im-label" for="imageBrushMode">Brush</label>
+                        <select class="custom-select" id="imageBrushMode">
+                            <option value="paint" selected>Paint mask</option>
+                            <option value="erase">Erase mask</option>
+                        </select>
+                    </div>
+                    <div class="im-field">
+                        <label class="im-label" for="imageBrushSize">Brush size</label>
+                        <input class="im-range" type="range" id="imageBrushSize" min="4" max="120" step="2" value="32">
+                    </div>
+                    <div class="im-field">
+                        <label class="im-label" for="imageOperation">Operation</label>
+                        <select class="custom-select" id="imageOperation">
+                            <option value="inpaint">Inpaint masked area</option>
+                            <option value="outpaint">Outpaint border</option>
+                            <option value="object_removal">Remove masked object</option>
+                            <option value="object_replace">Replace masked object</option>
+                            <option value="edit">Text-guided edit</option>
+                            <option value="background_removal">Remove background</option>
+                            <option value="enhance">Enhance</option>
+                            <option value="upscale">Upscale</option>
+                            <option value="style">Style transformation</option>
+                        </select>
+                    </div>
+                </div>
+
+                <label class="im-label" for="imageEditPrompt">Instruction</label>
+                <input class="im-input" type="text" id="imageEditPrompt" maxlength="2000" placeholder="Replace with a red door">
+
+                <div class="im-grid">
+                    <div class="im-field">
+                        <label class="im-label" for="imageCropWidth">Crop width</label>
+                        <input class="im-input" type="number" id="imageCropWidth" min="1" max="4096" placeholder="Width in pixels">
+                    </div>
+                    <div class="im-field">
+                        <label class="im-label" for="imageCropHeight">Crop height</label>
+                        <input class="im-input" type="number" id="imageCropHeight" min="1" max="4096" placeholder="Height in pixels">
+                    </div>
+                    <div class="im-field">
+                        <label class="im-label" for="imageFormat">Format</label>
+                        <select class="custom-select" id="imageFormat">
+                            <option value="png" selected>PNG</option>
+                            <option value="jpeg">JPG</option>
+                            <option value="webp">WEBP</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="im-actions">
+                    <button class="btn" id="imageMaskClear" type="button">Clear mask</button>
+                    <button class="btn" id="imageApplyTransform" type="button">Crop, resize &amp; convert</button>
+                    <button class="btn primary" id="imageEditSubmit" type="button">Apply edit</button>
+                </div>
+
+                <p class="im-status" id="imageEditStatus" role="status" aria-live="polite"></p>
+                <div class="im-versions" id="imageVersions"></div>
+            </section>
+        </div>
+    </div>
+
+    <!-- Image library -->
+    <div class="kb-overlay" id="imageLibraryDrawer" hidden>
+        <aside class="kb-panel" role="dialog" aria-modal="true" aria-label="Image library">
+            <header class="kb-head">
+                <h2>Image library</h2>
+                <button class="btn-close-settings" id="imageLibraryClose" type="button" aria-label="Close image library">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+            <div class="kb-row">
+                <input type="text" class="kb-input" id="imageLibrarySearch" placeholder="Search prompts" aria-label="Search the image library">
+            </div>
+            <div class="kb-list im-library-list" id="imageLibraryList"></div>
+            <div class="kb-status" id="imageLibraryStatus" role="status" aria-live="polite"></div>
+        </aside>
+    </div>
+
+    <!-- Reuse picker: attach an uploaded file to a knowledge base -->
+    <div class="kb-overlay" id="knowledgeReuse" hidden>
+        <div class="kb-preview kb-reuse" role="dialog" aria-modal="true" aria-label="Attach an uploaded file">
+            <header class="kb-head">
+                <h2>Attach a file</h2>
+                <button class="btn-close-settings" id="knowledgeReuseClose" type="button" aria-label="Close file picker">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+            <div class="kb-list" id="knowledgeReuseList"></div>
+        </div>
+    </div>
+
+    <!-- Search citation preview -->
+    <div class="kb-overlay" id="citationPopover" hidden>
+        <div class="kb-preview ws-citation" role="dialog" aria-modal="true" aria-labelledby="citationTitle">
+            <header class="kb-head">
+                <h2 id="citationTitle">Source</h2>
+                <button class="btn-close-settings" id="citationClose" type="button" aria-label="Close source preview">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+            <div class="ws-citation-body" id="citationBody"></div>
+        </div>
+    </div>
+
+    <!-- URL reader output -->
+    <div class="kb-overlay" id="urlPreview" hidden>
+        <div class="kb-preview" role="dialog" aria-modal="true" aria-labelledby="urlPreviewTitle">
+            <header class="kb-head">
+                <h2 id="urlPreviewTitle">Page preview</h2>
+                <button class="btn-close-settings" id="urlPreviewClose" type="button" aria-label="Close page preview">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+            <div class="kb-preview-body" id="urlPreviewBody"></div>
+        </div>
+    </div>
+
+    <!-- Research history -->
+    <div class="kb-overlay" id="researchHistoryDrawer" hidden>
+        <div class="kb-preview kb-reuse" role="dialog" aria-modal="true" aria-label="Research history">
+            <header class="kb-head">
+                <h2>Research history</h2>
+                <button class="btn-close-settings" id="researchHistoryClose" type="button" aria-label="Close research history">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+            <div class="kb-list" id="researchHistoryList"></div>
+        </div>
+    </div>
 
     <!-- Settings Modal Overlay -->
     <div class="settings-modal-overlay" id="settingsModalOverlay">
@@ -898,6 +1402,8 @@
     <!-- Single source of truth for every user preference. -->
     <script src="js/settings.js"></script>
 <script src="js/voice.js"></script>
+<script src="js/memory.js"></script>
+<script src="js/canvas.js"></script>
     <!-- Share-link encoding, parsing and client-side routing. -->
     <script src="js/share.js"></script>
     <!-- Read-only shared-conversation view; renders on load and on hashchange. -->
@@ -908,6 +1414,15 @@
     <script src="js/title.js"></script>
     <!-- Must load first: installs the global error boundary before anything can throw. -->
     <script src="js/ui.js"></script>
+    <!-- Message-tree engine client: model catalog, branch switcher, Temporary
+         Chat, share dialog and export menu. Additive — script.js falls back to
+         the legacy transport when this origin does not serve /api/chats. -->
+    <script src="js/chats.js"></script>
+    <!-- Files & knowledge: uploads, the file library and grounded, cited answers. -->
+    <script src="js/knowledge.js"></script>
+    <!-- Web search, URL reader, deep research and report export. -->
+    <script src="js/search.js"></script>
+    <script src="js/images.js"></script>
     <script src="js/script.js"></script>
 </body>
 </html>

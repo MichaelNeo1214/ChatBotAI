@@ -659,13 +659,29 @@
              * { conversationId, content }; the caller adopts the id when the
              * server created a new conversation for this turn.
              */
-            async function callAssistant(modelKey, text, files, onDelta, signal, ragText, mmAttachment) {
+            async function callAssistant(modelKey, text, files, onDelta, signal, ragText, mmAttachment, intent) {
                 const def = modelDef(modelKey);
 
                 // Lightweight RAG: fold the attached document's text into this
                 // single turn as a hidden context block. The visible user bubble
                 // still shows only the question (built separately by the caller).
                 let message = buildUserText(text, files);
+                // Web search context: the bracketed numbers match the result
+                // cards shown above the composer.
+                const webSearch = window.ChatBotWebSearch;
+                const wantsWeb = webSearch && typeof webSearch.wantsSearch === 'function' &&
+                    (webSearch.wantsSearch() ||
+                        (typeof webSearch.shouldAutoSearch === 'function' && webSearch.shouldAutoSearch(text)));
+                if (wantsWeb) {
+                    try {
+                        const webContext = await webSearch.contextFor(text, signal);
+                        if (webContext) message = webContext + '\n\nUser question: ' + message;
+                    } catch (e) {
+                        // A failed search must not block the answer; the model can
+                        // still reply from its own knowledge.
+                        if (e && e.name === 'AbortError') throw e;
+                    }
+                }
                 if (ragText) {
                     message = '[CONTEXT:\n' + ragText + '\n]\n\n'
                         + 'Based on the context above, answer this question: ' + message;
@@ -706,6 +722,44 @@
                     ? window.ChatBotSettings.chatParameters()
                     : {};
                 if (Object.keys(chatParams).length > 0) payload.parameters = chatParams;
+
+                // A selected knowledge base answers through /api/knowledge/ask,
+                // which retrieves chunks and returns page-level citations.
+                const knowledge = window.ChatBotKnowledge;
+                if (knowledge && knowledge.wantsGrounded()) {
+                    const grounded = await knowledge.ask({
+                        message: message,
+                        onDelta: onDelta,
+                        signal: signal
+                    });
+                    return {
+                        conversationId: activeConversationId,
+                        content: grounded.content,
+                        citations: grounded.citations
+                    };
+                }
+
+                // Message-tree engine. When a catalog model (Free or BYOK) is
+                // selected and this origin serves /api/chats, the turn goes
+                // there: the server holds the tree, so no history is replayed.
+                const engine = window.ChatBotChats;
+                if (engine && engine.canStream()) {
+                    const turn = await engine.streamTurn({
+                        conversationId: activeConversationId,
+                        message: message,
+                        title: message,
+                        intent: intent || 'send',
+                        parameters: chatParams,
+                        ...(mmAttachment ? { attachments: mmAttachment } : {}),
+                        onDelta: onDelta,
+                        signal: signal
+                    });
+                    return {
+                        conversationId: turn.conversationId,
+                        content: turn.content,
+                        messageId: turn.messageId
+                    };
+                }
 
                 const headers = Object.assign(
                     { 'Content-Type': 'application/json' },
@@ -2797,7 +2851,7 @@ return restored > 0;
             // ===== SEND MESSAGE =====
             // Runs one assistant turn: paints the streaming bubble, honours Stop
             // and reports errors. Shared by send, regenerate and message edit.
-            async function runAssistant(raw, filesSnapshot, ragText, mmAttachment) {
+            async function runAssistant(raw, filesSnapshot, ragText, mmAttachment, intent) {
                 // The assistant bubble is created on the first delta, so a turn
                 // that never produces one leaves no empty shell behind.
                 let bubble = null;
@@ -2830,6 +2884,15 @@ return restored > 0;
                     // stateless backend (no DB) mint a local id instead, so the
                     // turn lands in a session and shows up in the sidebar.
                     setActiveConversationId(turn.conversationId || activeConversationId || newUuid());
+                    // With the tree engine the bubble gains a `< 1/N >` switcher
+                    // once its siblings are known.
+                    if (window.ChatBotChats && bubble && turn.messageId) {
+                        window.ChatBotChats.decorate(bubble.element, turn);
+                    }
+                    // Grounded answers carry the sources they actually used.
+                    if (window.ChatBotKnowledge && bubble && turn.citations) {
+                        window.ChatBotKnowledge.renderCitations(bubble.element, turn.citations);
+                    }
                 } catch (error) {
                     typer.finish();
                     if (error && error.name === 'AbortError') {
@@ -2848,7 +2911,7 @@ return restored > 0;
                         renderTurnFailure(ensureBubble(), error, function () {
                             const failed = bubble ? bubble.element : null;
                             if (failed) failed.remove();
-                            runAssistant(raw, filesSnapshot, ragText, mmAttachment);
+                            runAssistant(raw, filesSnapshot, ragText, mmAttachment, intent);
                         });
                     }
                 } finally {
@@ -2877,7 +2940,13 @@ return restored > 0;
                     return;
                 }
                 if (!lastTurn.raw && !(lastTurn.files && lastTurn.files.length)) return;
-                if (!modelHasKey(currentModelKey)) {
+                // A selected catalog model is served with a server-side key, so
+                // the browser-local key check does not apply to it.
+                const catalogTurn = !!(window.ChatBotChats && window.ChatBotChats.canStream());
+                // The Image model resolves its own credential server-side (a
+                // stored key, the deployment's key, or the offline renderer), so a
+                // missing browser key is not a reason to block the turn.
+                if (!catalogTurn && currentModelKey !== 'image' && !modelHasKey(currentModelKey)) {
                     showKeyAlert(currentModelKey);
                     return;
                 }
@@ -2886,7 +2955,9 @@ return restored > 0;
                     welcomeScreen.style.display = 'none';
                     messagesWrapper.classList.add('visible');
                 }
-                await runAssistant(lastTurn.raw, lastTurn.files, lastTurn.rag);
+                // Regenerate keeps its dedicated server endpoint: it adds a
+                // sibling answer instead of a second user message.
+                await runAssistant(lastTurn.raw, lastTurn.files, lastTurn.rag, undefined, 'regenerate');
             }
 
             async function sendMessage(text) {
@@ -2898,7 +2969,13 @@ return restored > 0;
                 // Fast path: the key panel already knows this model has no key,
                 // so don't spend a round trip proving it. The server re-checks
                 // and is the real enforcement.
-                if (!modelHasKey(currentModelKey)) {
+                // A selected catalog model is served with a server-side key, so
+                // the browser-local key check does not apply to it.
+                const catalogTurn = !!(window.ChatBotChats && window.ChatBotChats.canStream());
+                // The Image model resolves its own credential server-side (a
+                // stored key, the deployment's key, or the offline renderer), so a
+                // missing browser key is not a reason to block the turn.
+                if (!catalogTurn && currentModelKey !== 'image' && !modelHasKey(currentModelKey)) {
                     showKeyAlert(currentModelKey);
                     return;
                 }
@@ -2925,6 +3002,19 @@ return restored > 0;
                     chatInput.value = '';
                     chatInput.style.height = 'auto';
                     if (imagePrompt !== '') await generateImageTurn(imagePrompt);
+                    return;
+                }
+
+                // Deep research is a run of its own, not a chat turn: it searches,
+                // reads pages and writes a cited report into the research panel.
+                const webSearch = window.ChatBotWebSearch;
+                if (webSearch && typeof webSearch.wantsResearch === 'function' && webSearch.wantsResearch()) {
+                    chatInput.value = '';
+                    chatInput.style.height = 'auto';
+                    attachedFiles.length = 0;
+                    clearRagDoc();
+                    clearMmAttachments();
+                    await webSearch.research(raw);
                     return;
                 }
 
@@ -2957,6 +3047,19 @@ return restored > 0;
                 chatInput.style.height = 'auto';
                 lastTurn = { raw: raw, files: filesSnapshot, rag: ragSnapshot };
 
+                // A chosen vision mode sends the attached images to the analysis
+                // endpoint, which keeps that mode's instruction and any region
+                // citations. The default mode stays an ordinary chat turn.
+                const visionImages = (mmSnapshot && Array.isArray(mmSnapshot.images))
+                    ? mmSnapshot.images.map(function (entry) { return entry.data; }).filter(Boolean)
+                    : [];
+                const imagesApi = window.ChatBotImages;
+                if (visionImages.length > 0 && imagesApi &&
+                        typeof imagesApi.visionMode === 'function' && imagesApi.visionMode() !== 'general') {
+                    await runVisionAnalysis(raw, visionImages, imagesApi);
+                    return;
+                }
+
                 await runAssistant(raw, filesSnapshot, ragSnapshot, mmSnapshot);
             }
 
@@ -2973,6 +3076,14 @@ return restored > 0;
             // Generates one image and paints it into an assistant bubble. Unlike
             // chat this is not streamed: POST /api/image answers with JSON.
             async function generateImageTurn(prompt) {
+                // The image module owns the modern path: inline card, settings,
+                // variations and the studio. Without it (a blocked script), the
+                // legacy one-shot request below still works.
+                const imagesApi = window.ChatBotImages;
+                if (imagesApi && typeof imagesApi.generate === 'function') {
+                    await imageCardTurn(prompt, imagesApi);
+                    return;
+                }
                 const backend = imageBackend();
                 if (!backend) {
                     showKeyAlert('image');
@@ -3041,6 +3152,224 @@ return restored > 0;
 
                 await refreshConversations();
                 await maybeSmartTitle();
+                scrollToBottom(true);
+            }
+
+            /**
+             * A chat image turn with controls, not a blind one-shot request.
+             *
+             * The user keeps the aspect ratio, resolution, count and style
+             * controls in the bubble, sees a progress line and a real error state,
+             * and can regenerate or ask for a variation without retyping the
+             * prompt. The result is written to the message so a reload shows it.
+             */
+            async function imageCardTurn(prompt, imagesApi) {
+                setActiveConversationId(activeConversationId || newUuid());
+
+                if (!chatStarted) {
+                    chatStarted = true;
+                    welcomeScreen.style.display = 'none';
+                    messagesWrapper.classList.add('visible');
+                }
+
+                addMessage('user', prompt);
+                persistHistory();
+                lastTurn = { raw: prompt, files: [], image: true };
+
+                const bubble = addMessage('assistant', '');
+                openImageCard(prompt, bubble, imagesApi);
+
+                persistHistory();
+                chatInput.focus();
+                await refreshConversations();
+                await maybeSmartTitle();
+                scrollToBottom(true);
+            }
+
+            /** Builds the inline generator card and its request cycle. */
+            function openImageCard(prompt, bubble, imagesApi) {
+                const body = bubble.element.querySelector('.message-body');
+                const actionsRow = bubble.element.querySelector('.message-actions');
+                if (!body) return;
+
+                const previous = body.querySelector('.im-inline');
+                if (previous) previous.remove();
+
+                const card = document.createElement('div');
+                card.className = 'im-inline';
+                card.setAttribute('data-image-card', 'inline');
+
+                const controls = document.createElement('div');
+                controls.className = 'im-inline-controls';
+
+                function makeSelect(role, labelText, options, selected) {
+                    const field = document.createElement('label');
+                    field.className = 'im-inline-field';
+                    const caption = document.createElement('span');
+                    caption.className = 'im-label';
+                    caption.textContent = labelText;
+                    const select = document.createElement('select');
+                    select.className = 'custom-select im-inline-select';
+                    select.setAttribute('data-image-field', role);
+                    select.setAttribute('aria-label', labelText);
+                    options.forEach(function (value) {
+                        const option = document.createElement('option');
+                        option.value = value;
+                        option.textContent = value.charAt(0).toUpperCase() + value.slice(1);
+                        if (value === selected) option.selected = true;
+                        select.appendChild(option);
+                    });
+                    field.appendChild(caption);
+                    field.appendChild(select);
+                    controls.appendChild(field);
+                    return select;
+                }
+
+                const aspect = makeSelect('aspect', 'Ratio', ['1:1', '16:9', '9:16', '4:3', '3:4'], '1:1');
+                const resolution = makeSelect('resolution', 'Size', ['standard', 'hd', 'max'], 'hd');
+                const count = makeSelect('count', 'Count', ['1', '2', '3', '4'], '1');
+                const style = makeSelect('style', 'Style', [
+                    'none', 'photographic', 'illustration', 'digital-art', 'watercolor', 'three-d', 'anime', 'minimal', 'cinematic'
+                ], 'none');
+
+                const enhanceLabel = document.createElement('label');
+                enhanceLabel.className = 'im-check im-inline-check';
+                const enhance = document.createElement('input');
+                enhance.type = 'checkbox';
+                enhance.setAttribute('data-image-field', 'enhance');
+                enhance.setAttribute('aria-label', 'Enhance the prompt before generating');
+                const enhanceText = document.createElement('span');
+                enhanceText.textContent = 'Enhance prompt';
+                enhanceLabel.appendChild(enhance);
+                enhanceLabel.appendChild(enhanceText);
+                controls.appendChild(enhanceLabel);
+
+                const runButton = document.createElement('button');
+                runButton.type = 'button';
+                runButton.className = 'btn primary im-inline-run';
+                runButton.textContent = 'Generate';
+                controls.appendChild(runButton);
+
+                const status = document.createElement('p');
+                status.className = 'im-inline-status';
+                status.setAttribute('role', 'status');
+                status.setAttribute('aria-live', 'polite');
+
+                const results = document.createElement('div');
+                results.className = 'im-inline-results';
+
+                let running = false;
+
+                async function run() {
+                    if (running) return;
+                    running = true;
+                    runButton.disabled = true;
+                    status.textContent = 'Generating…';
+                    results.textContent = '';
+
+                    try {
+                        const payload = await imagesApi.generate(prompt, {
+                            aspectRatio: aspect.value,
+                            resolution: resolution.value,
+                            count: Number.parseInt(count.value, 10) || 1,
+                            style: style.value,
+                            enhance: enhance.checked,
+                            conversationId: activeConversationId || undefined
+                        });
+
+                        imagesApi.renderCard(results, payload, {
+                            onRegenerate: run,
+                            onVariation: function (image) {
+                                imagesApi.variations(image, 2).then(function (next) {
+                                    results.textContent = '';
+                                    imagesApi.renderCard(results, next, { onRegenerate: run });
+                                }).catch(function (error) {
+                                    status.textContent = error.message;
+                                });
+                            }
+                        });
+
+                        const first = payload.images && payload.images[0] ? payload.images[0] : null;
+                        const source = first ? imagesApi.safeImageSource(first.data_url || first.url || '') : '';
+                        if (source) {
+                            bubble.element.__image = source;
+                            bubble.element.__sourceText = prompt;
+                            persistHistory();
+                        }
+
+                        if (payload.demo) status.textContent = 'Rendered offline (no image provider key configured).';
+                        else if (payload.saved === false) status.textContent = 'Generated · sign in to keep it in your library.';
+                        else status.textContent = 'Generated ' + payload.images.length + ' image' + (payload.images.length === 1 ? '' : 's') + '.';
+
+                        if (payload.warnings && payload.warnings.length > 0) {
+                            status.textContent += ' ' + payload.warnings[0];
+                        }
+                    } catch (error) {
+                        status.textContent = error && error.message ? error.message : 'Image generation failed.';
+                        if (error && error.code === 'missing_image_key') showKeyAlert('image');
+                    } finally {
+                        running = false;
+                        runButton.disabled = false;
+                        scrollToBottom();
+                    }
+                }
+
+                runButton.addEventListener('click', run);
+
+                card.appendChild(controls);
+                card.appendChild(status);
+                card.appendChild(results);
+                if (actionsRow) body.insertBefore(card, actionsRow);
+                else body.appendChild(card);
+
+                run();
+            }
+
+            /**
+             * Image understanding with a mode (OCR, chart, screenshot, compare…).
+             *
+             * Routed to /api/images/vision so the mode's instruction and any
+             * region citations the model returns survive; a general question
+             * still goes through the ordinary chat path.
+             */
+            async function runVisionAnalysis(question, images, imagesApi) {
+                sending = true;
+                activeAbort = new AbortController();
+                updateSendState();
+                setComposerBusy(true);
+                typingIndicator.classList.add('visible');
+                isPinnedToBottom = true;
+                scrollToBottom(true);
+
+                const bubble = addMessage('assistant', '');
+                try {
+                    const payload = await imagesApi.analyze({
+                        images: images,
+                        question: question,
+                        mode: imagesApi.visionMode()
+                    });
+                    bubble.setText(payload.answer || '');
+                    imagesApi.renderVision(
+                        bubble.element.querySelector('.message-body'),
+                        payload.answer || '',
+                        payload.regions || [],
+                        images[0] || ''
+                    );
+                    bubble.element.__sourceText = payload.answer || '';
+                } catch (error) {
+                    bubble.setText('- the image could not be analysed: ' +
+                        (error && error.message ? error.message : 'unknown error'));
+                    reportTurnError(error);
+                } finally {
+                    typingIndicator.classList.remove('visible');
+                    sending = false;
+                    activeAbort = null;
+                    setComposerBusy(false);
+                    updateSendState();
+                    persistHistory();
+                    chatInput.focus();
+                }
+
                 scrollToBottom(true);
             }
 
@@ -4025,6 +4354,33 @@ function applyTheme() {
                     });
                 });
             }
+
+            // A catalog pick (Free / BYOK) is routed by id on the server, so the
+            // local picker only has to stop claiming a legacy label.
+            // A knowledge-base file chosen with "Use" becomes a text attachment
+            // for the next turn, using the same chip and pre-send removal path
+            // as any other document.
+            document.addEventListener('chatbot:attach-document', function (event) {
+                const detail = (event && event.detail) || {};
+                if (!detail.name || typeof detail.text !== 'string' || detail.text.trim() === '') return;
+                if (mmAttachments.some(function (entry) { return entry.name === detail.name; })) return;
+
+                mmAttachments.push({
+                    name: detail.name,
+                    mimeType: 'text/plain',
+                    bytes: detail.text.length,
+                    dataUrl: null,
+                    text: detail.text.slice(0, MM_MAX_DOC_CHARS)
+                });
+                renderMmPreview(mmAttachments[mmAttachments.length - 1]);
+                updateSendState();
+            });
+
+            document.addEventListener('chatbot:catalog-model', function (event) {
+                const detail = (event && event.detail) || {};
+                if (!detail.catalogId) return;
+                currentModelKey = 'default';
+            });
 
             // ===== PLUS TOOL DROPDOWN (opens upward) =====
             const btnPlus = document.getElementById('btnPlus');

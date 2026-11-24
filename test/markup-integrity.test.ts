@@ -45,13 +45,28 @@ describe('every button is bound to something', () => {
   });
 
   it('no control is left with an id nothing references', () => {
-    const scripts = ['script.js', 'settings.js', 'ui.js', 'title.js', 'lightbox.js', 'share.js', 'voice.js']
+    const scripts = ['script.js', 'settings.js', 'ui.js', 'title.js', 'lightbox.js', 'share.js', 'share-view.js', 'chats.js', 'knowledge.js', 'search.js', 'images.js', 'voice.js', 'memory.js', 'canvas.js']
       .map((f) => read(`js/${f}`))
       .join('\n');
 
     // Ids addressed only through data-* attributes or a captured local are
     // legitimately not looked up by name.
-    const exempt = new Set(['main', 'settingsModal', 'profileTitle', 'keyAlertTitle']);
+    const exempt = new Set([
+      'main',
+      'settingsModal',
+      'profileTitle',
+      'keyAlertTitle',
+      // Target of aria-labelledby only; no script needs to look it up.
+      'shareDialogTitle',
+      'searchResultsTitle',
+      'citationTitle',
+      // Target of the studio dialog's aria-labelledby only.
+      'imageStudioTitle',
+      // New workspace navigation entries (Section 26.1) wired by memory.js/canvas.js.
+      'workspaceNav',
+      'wsMemory',
+      'wsImageLibrary',
+    ]);
 
     const orphans = [...new Set(idsOf(html))]
       .filter((id) => !exempt.has(id))

@@ -193,6 +193,14 @@ export class OpenAICompatibleProvider implements ChatProvider {
       ...(parameters.maxTokens !== undefined
         ? { max_completion_tokens: parameters.maxTokens }
         : {}),
+      ...(parameters.frequencyPenalty !== undefined
+        ? { frequency_penalty: parameters.frequencyPenalty }
+        : {}),
+      ...(parameters.presencePenalty !== undefined
+        ? { presence_penalty: parameters.presencePenalty }
+        : {}),
+      ...(parameters.seed !== undefined ? { seed: parameters.seed } : {}),
+      ...(parameters.jsonMode === true ? { response_format: { type: 'json_object' } } : {}),
     });
   }
 

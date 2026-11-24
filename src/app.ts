@@ -5,10 +5,22 @@ import { ROOT_DIR, STATIC_FILES, STATIC_MOUNTS, config } from './config.ts';
 import { errorHandler, notFoundHandler } from './middleware/errors.ts';
 import { identifyOwner } from './middleware/owner.ts';
 import { authRouter } from './routes/auth.ts';
+import { byokRouter } from './routes/byok.ts';
+import { canvasRouter } from './routes/canvas.ts';
+import { chatsRouter } from './routes/chats.ts';
 import { chatRouter } from './routes/chat.ts';
 import { conversationsRouter } from './routes/conversations.ts';
 import { healthRouter } from './routes/health.ts';
 import { imageRouter } from './routes/image.ts';
+import { imagesRouter } from './routes/images.ts';
+import { knowledgeRouter } from './routes/knowledge.ts';
+import { memoriesRouter } from './routes/memories.ts';
+import { modelsRouter } from './routes/models.ts';
+import { researchRouter } from './routes/research.ts';
+import { searchRouter } from './routes/search.ts';
+import { settingsRouter } from './routes/settings.ts';
+import { sharesRouter } from './routes/shares.ts';
+import { storageRouter } from './routes/storage.ts';
 
 /**
  * Headers a browser may send on a cross-origin request.
@@ -144,6 +156,15 @@ export function createApp() {
   app.set('trust proxy', config.trustProxy);
 
   app.use(cors);
+  // Knowledge uploads carry the file itself as base64, which is ~4/3 of the
+  // byte count, so this prefix gets a larger ceiling than chat. The route still
+  // enforces its own decoded-byte limit and validates every upload.
+  app.use('/api/knowledge', express.json({ limit: '12mb' }));
+  // Image requests carry base64 pixels (a source, a mask, up to four results),
+  // so this prefix gets the same larger ceiling and must be registered before
+  // the shared 6 MB parser or the shared one would reject the body first.
+  app.use('/api/images', express.json({ limit: '12mb' }));
+
   // A chat turn may carry base64 images, so the body ceiling has to match the
   // attachment budget in providers/attachments.ts (~3 MB of base64 plus text).
   // parseAttachments still validates every image; this only stops the parser
@@ -155,9 +176,21 @@ export function createApp() {
   // Everything below is scoped to a caller.
   app.use('/api', identifyOwner);
   app.use('/api/auth', authRouter);
+  app.use('/api/canvas', canvasRouter);
   app.use('/api/conversations', conversationsRouter);
   app.use('/api/chat', chatRouter);
   app.use('/api/image', imageRouter);
+  app.use('/api/images', imagesRouter);
+  app.use('/api/byok', byokRouter);
+  app.use('/api/memories', memoriesRouter);
+  app.use('/api/models', modelsRouter);
+  app.use('/api/chats', chatsRouter);
+  app.use('/api/shares', sharesRouter);
+  app.use('/api/settings', settingsRouter);
+  app.use('/api/knowledge', knowledgeRouter);
+  app.use('/api/search', searchRouter);
+  app.use('/api/research', researchRouter);
+  app.use('/api/storage', storageRouter);
 
   app.use('/api', notFoundHandler);
 

@@ -29,11 +29,12 @@ const statements = {
   ),
   deleteSession: db.prepare(`DELETE FROM sessions WHERE token_hash = ?`),
   deleteUserSessions: db.prepare(`DELETE FROM sessions WHERE user_id = ?`),
-  deleteUserConversations: db.prepare(`DELETE FROM conversations WHERE owner_id = ?`),
+  deleteUserConversations: db.prepare(`DELETE FROM conversations WHERE user_id = ?`),
   deleteUser: db.prepare(`DELETE FROM users WHERE id = ?`),
   deleteExpired: db.prepare(`DELETE FROM sessions WHERE expires_at <= datetime('now')`),
   claimConversations: db.prepare(
-    `UPDATE conversations SET owner_id = ? WHERE owner_id = ?`,
+    `UPDATE conversations SET user_id = ?, anonymous_id = NULL
+     WHERE user_id IS NULL AND anonymous_id = ?`,
   ),
 };
 
@@ -108,10 +109,10 @@ export function destroyAllSessions(userId: string): number {
 /**
  * Deletes the account and the data it owns.
  *
- * Conversations are removed explicitly because `conversations.owner_id` is a
- * plain TEXT column with no foreign key, so nothing cascades on its own.
- * Sessions and messages do have FKs with ON DELETE CASCADE and are cleaned up
- * by SQLite when the user and conversation rows go.
+ * `conversations.user_id` carries ON DELETE CASCADE, but the explicit delete
+ * keeps the intent readable and covers rows written before the foreign key
+ * existed. Sessions cascade with the user row; guest conversations are keyed by
+ * anonymous_id and deliberately survive, since they are not this account's data.
  */
 export function deleteAccount(userId: string): void {
   statements.deleteUserConversations.run(userId);
@@ -120,6 +121,15 @@ export function deleteAccount(userId: string): void {
 
 export function purgeExpiredSessions(): number {
   return Number(statements.deleteExpired.run().changes);
+}
+
+/** Purges expired rows from the new user_sessions table. */
+export function purgeExpiredUserSessions(): number {
+  const database = db;
+  const result = database
+    .prepare(`DELETE FROM user_sessions WHERE expires_at <= datetime('now')`)
+    .run();
+  return Number(result.changes);
 }
 
 /**

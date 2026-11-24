@@ -48,7 +48,9 @@ export function parseChatParameters(input: unknown): ParseResult {
 
   const raw = input as Record<string, unknown>;
 
-  const systemPrompt = raw.systemPrompt;
+  // Both spellings are accepted: the settings UI sends camelCase, while the
+  // advanced-parameter names documented for the API are snake_case.
+  const systemPrompt = raw.systemPrompt ?? raw.system_instruction;
   if (systemPrompt !== undefined && systemPrompt !== null && systemPrompt !== '') {
     if (typeof systemPrompt !== 'string') {
       return { ok: false, value: out, error: '"parameters.systemPrompt" must be a string.' };
@@ -89,7 +91,7 @@ export function parseChatParameters(input: unknown): ParseResult {
     out.topP = value;
   }
 
-  const maxTokens = raw.maxTokens ?? raw.max_tokens;
+  const maxTokens = raw.maxTokens ?? raw.max_tokens ?? raw.max_output_tokens;
   if (maxTokens !== undefined && maxTokens !== null && maxTokens !== '') {
     const value = num(maxTokens);
     if (value === undefined || !Number.isInteger(value) || value < 1 || value > MAX_TOKENS_LIMIT) {
@@ -100,6 +102,66 @@ export function parseChatParameters(input: unknown): ParseResult {
       };
     }
     out.maxTokens = value;
+  }
+
+  const frequencyPenalty = raw.frequencyPenalty ?? raw.frequency_penalty;
+  if (frequencyPenalty !== undefined && frequencyPenalty !== null && frequencyPenalty !== '') {
+    const value = num(frequencyPenalty);
+    if (value === undefined || value < -2 || value > 2) {
+      return {
+        ok: false,
+        value: out,
+        error: '"parameters.frequency_penalty" must be a number between -2 and 2.',
+      };
+    }
+    out.frequencyPenalty = value;
+  }
+
+  const presencePenalty = raw.presencePenalty ?? raw.presence_penalty;
+  if (presencePenalty !== undefined && presencePenalty !== null && presencePenalty !== '') {
+    const value = num(presencePenalty);
+    if (value === undefined || value < -2 || value > 2) {
+      return {
+        ok: false,
+        value: out,
+        error: '"parameters.presence_penalty" must be a number between -2 and 2.',
+      };
+    }
+    out.presencePenalty = value;
+  }
+
+  const seed = raw.seed;
+  if (seed !== undefined && seed !== null && seed !== '') {
+    const value = num(seed);
+    if (
+      value === undefined ||
+      !Number.isInteger(value) ||
+      value < 0 ||
+      value > 2_147_483_647
+    ) {
+      return {
+        ok: false,
+        value: out,
+        error: '"parameters.seed" must be a whole number between 0 and 2147483647.',
+      };
+    }
+    out.seed = value;
+  }
+
+  const jsonMode = raw.jsonMode ?? raw.json_mode;
+  if (jsonMode !== undefined && jsonMode !== null) {
+    if (typeof jsonMode !== 'boolean') {
+      return { ok: false, value: out, error: '"parameters.json_mode" must be a boolean.' };
+    }
+    out.jsonMode = jsonMode;
+  }
+
+  const streaming = raw.streaming;
+  if (streaming !== undefined && streaming !== null) {
+    if (typeof streaming !== 'boolean') {
+      return { ok: false, value: out, error: '"parameters.streaming" must be a boolean.' };
+    }
+    out.streaming = streaming;
   }
 
   return { ok: true, value: out };

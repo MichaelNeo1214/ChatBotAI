@@ -10,9 +10,19 @@ import {
   renameConversation,
   titleFromMessage,
 } from '../db/conversations.ts';
-import { badRequest, notFound } from '../middleware/errors.ts';
+import { HttpError, badRequest, notFound } from '../middleware/errors.ts';
 import { rateLimit } from '../middleware/rate-limit.ts';
-import { resolveProviderForRequest, type ChatMessage } from '../providers/index.ts';
+import type { ChatMessage } from '../providers/index.ts';
+import { validateForModel } from '../providers/capabilities.ts';
+import { descriptorCapabilities } from '../providers/catalog.ts';
+import { resolveInferenceTarget } from '../services/gateway.ts';
+import {
+  acquirePlatformSlot,
+  checkPlatformFreeDailyLimit,
+  recordPlatformFreeTurn,
+  releasePlatformSlot,
+  usageKeyFor,
+} from '../services/usage.ts';
 
 export const chatRouter = Router();
 
@@ -56,6 +66,10 @@ const ipLimiter = rateLimit({
  * Retry-After header, before anything is written.
  */
 chatRouter.post('/', ownerLimiter, ipLimiter, async (req, res, next) => {
+  // A platform-free turn holds a concurrency slot until its response is done.
+  let slotKey = '';
+  let slotHeld = false;
+
   try {
     const { message, conversationId, model, attachments, parameters } = req.body ?? {};
 
@@ -86,16 +100,59 @@ chatRouter.post('/', ownerLimiter, ipLimiter, async (req, res, next) => {
       promptText = `${documentBlock(attachment.documentName, attachment.documentText)}\n\n${text}`;
     }
 
-    // Resolved before anything is written, so a bad model or a missing key
-    // fails as a normal JSON 400 instead of mid-stream.
-    const { provider: chatProvider, model: resolvedModel } = resolveProviderForRequest({
-      modelLabel: model,
+    // The chat endpoints always stream; a client that explicitly asks not to is
+    // told so instead of being streamed anyway.
+    if (chatParameters.streaming === false) {
+      throw badRequest(
+        'This endpoint streams its answer; omit parameters.streaming or send true.',
+        { code: 'unsupported_streaming' },
+      );
+    }
+
+    // Resolved before anything is written, so a bad model, a missing key or an
+    // unsupported parameter fails as a normal JSON error instead of mid-stream.
+    const target = resolveInferenceTarget({
+      model,
       headers: req.headers,
+      userId: req.userId,
     });
+
+    if (target.catalogModel !== undefined) {
+      const gate = validateForModel(chatParameters, descriptorCapabilities(target.catalogModel));
+      if (!gate.ok) {
+        throw badRequest(gate.error ?? 'Unsupported parameter.', {
+          code: 'unsupported_parameter',
+        });
+      }
+    }
+
+    // Free-tier limits are checked before any row is written, so a rejected
+    // turn leaves neither a message nor an empty conversation behind.
+    const isPlatformFree = target.credentialSource === 'platform_free';
+    if (isPlatformFree) {
+      const daily = checkPlatformFreeDailyLimit({ userId: req.userId, ownerId: req.ownerId });
+      if (!daily.allowed) {
+        throw new HttpError(
+          429,
+          `You have reached today's free message limit (${daily.limit}). Add your own API key in Settings to keep chatting.`,
+          { code: 'daily_limit_reached', extra: { limit: daily.limit, used: daily.used } },
+        );
+      }
+
+      slotKey = usageKeyFor({ userId: req.userId, ownerId: req.ownerId });
+      if (!acquirePlatformSlot(slotKey)) {
+        throw new HttpError(
+          429,
+          'You already have the maximum number of free requests in flight. Please wait for one to finish.',
+          { code: 'concurrency_limit' },
+        );
+      }
+      slotHeld = true;
+    }
 
     const conversation = conversationId
       ? getConversation(conversationId, req.ownerId)
-      : createConversation(req.ownerId, { title: titleFromMessage(text), model });
+      : createConversation(req.ownerId, { title: titleFromMessage(text), model: target.modelLabel });
 
     if (!conversation) throw notFound('Conversation not found');
 
@@ -125,7 +182,11 @@ chatRouter.post('/', ownerLimiter, ipLimiter, async (req, res, next) => {
       res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
     };
 
-    send('meta', { conversationId: conversation.id, model: conversation.model });
+    send('meta', {
+      conversationId: conversation.id,
+      model: conversation.model,
+      credentialSource: target.credentialSource,
+    });
 
     // Stop generating if the browser navigates away or hits stop.
     const abort = new AbortController();
@@ -133,7 +194,7 @@ chatRouter.post('/', ownerLimiter, ipLimiter, async (req, res, next) => {
 
     let answer = '';
     try {
-      for await (const chunk of chatProvider.streamChat({
+      for await (const chunk of target.provider.streamChat({
         messages: [
           ...history,
           {
@@ -142,7 +203,7 @@ chatRouter.post('/', ownerLimiter, ipLimiter, async (req, res, next) => {
             ...(attachment.images.length > 0 ? { images: attachment.images } : {}),
           },
         ],
-        model: resolvedModel,
+        model: target.upstreamModel,
         ...(Object.keys(chatParameters).length > 0 ? { parameters: chatParameters } : {}),
         signal: abort.signal,
       })) {
@@ -168,8 +229,23 @@ chatRouter.post('/', ownerLimiter, ipLimiter, async (req, res, next) => {
 
     const saved = addMessage(conversation.id, 'assistant', answer);
     send('done', { messageId: saved.id, content: answer });
+
+    // Metered after the turn completes: an aborted or failed turn produced no
+    // answer, and the rate limiters already bounded the attempts.
+    if (isPlatformFree) {
+      recordPlatformFreeTurn({
+        userId: req.userId,
+        ownerId: req.ownerId,
+        conversationId: conversation.id,
+        modelIdentifier: target.upstreamModel,
+        outputChars: answer.length,
+      });
+    }
+
     res.end();
   } catch (error) {
     next(error);
+  } finally {
+    if (slotHeld) releasePlatformSlot(slotKey);
   }
 });

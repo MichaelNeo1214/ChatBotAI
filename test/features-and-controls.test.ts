@@ -27,7 +27,7 @@ function lacks(source: string, pattern: RegExp, label: string): void {
  * nothing, which is worse than no button at all.
  */
 describe('no dead controls', () => {
-  const scripts = ['script.js', 'settings.js', 'ui.js', 'title.js', 'lightbox.js', 'share.js', 'voice.js']
+  const scripts = ['script.js', 'settings.js', 'ui.js', 'title.js', 'lightbox.js', 'share.js', 'share-view.js', 'chats.js', 'knowledge.js', 'search.js', 'images.js', 'voice.js', 'memory.js', 'canvas.js']
     .map((f) => read(`js/${f}`))
     .join('\n');
 
@@ -35,7 +35,22 @@ describe('no dead controls', () => {
 
   // Ids that are intentionally not script-referenced: landmarks, i18n labels
   // translated by data-i18n, and elements addressed through a cached local.
-  const IGNORED = new Set(['main', 'settingsModal', 'profileTitle', 'keyAlertTitle']);
+  const IGNORED = new Set([
+    'main',
+    'settingsModal',
+    'profileTitle',
+    'keyAlertTitle',
+    // Target of aria-labelledby only; no script needs to look it up.
+    'shareDialogTitle',
+    'searchResultsTitle',
+    'citationTitle',
+    // Target of the studio dialog's aria-labelledby only.
+    'imageStudioTitle',
+    // New workspace navigation entries (Section 26.1) wired by memory.js/canvas.js.
+    'workspaceNav',
+    'wsMemory',
+    'wsImageLibrary',
+  ]);
 
   const orphans = [...new Set(ids)].filter((id) => {
     if (IGNORED.has(id)) return false;
