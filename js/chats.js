@@ -515,6 +515,105 @@
         dialog.hidden = false;
         var result = get('shareResult');
         if (result) result.hidden = true;
+        var picker = get('shareMessagePicker');
+        if (picker) {
+            picker.hidden = true;
+            picker.innerHTML = '';
+        }
+        loadShareLinks();
+    }
+
+    // ---------------------------------------------------------------------
+    // Share links: create, list, revoke (Section 16)
+    // ---------------------------------------------------------------------
+
+    function shareStatus(message, kind) {
+        var status = get('shareStatus');
+        if (!status) return;
+        status.textContent = message || '';
+        status.setAttribute('data-kind', kind || '');
+    }
+
+    async function loadShareLinks() {
+        var list = get('shareLinks');
+        var empty = get('shareLinksEmpty');
+        if (!list) return;
+        try {
+            var res = await fetch(API + '/shares', {
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' }
+            });
+            if (!res.ok) throw await readError(res);
+            var body = await res.json();
+            var shares = (body.shares || []).filter(function (share) {
+                return !state.threadId || share.conversation_id === state.threadId;
+            });
+            if (shares.length === 0) {
+                list.innerHTML = '';
+                if (empty) empty.hidden = false;
+                return;
+            }
+            if (empty) empty.hidden = true;
+            list.innerHTML = shares.map(function (share) {
+                return '<li class="share-link-item">' +
+                    '<span class="share-link-type">' + share.type + '</span>' +
+                    '<span class="share-link-token">' + share.token.slice(0, 8) + '…</span>' +
+                    (share.expires_at ? '<span class="share-link-expiry">expires ' + share.expires_at + '</span>' : '') +
+                    '<button class="btn-link danger" type="button" data-revoke-token="' + share.token + '">Revoke</button>' +
+                    '</li>';
+            }).join('');
+        } catch (e) {
+            if (empty) empty.hidden = false;
+        }
+    }
+
+    async function revokeLink(token) {
+        try {
+            var res = await fetch(API + '/shares/' + encodeURIComponent(token), {
+                method: 'DELETE',
+                credentials: 'same-origin'
+            });
+            if (!res.ok && res.status !== 404) throw await readError(res);
+            await loadShareLinks();
+            shareStatus('Link revoked.', 'ok');
+        } catch (error) {
+            shareStatus(error.message, 'error');
+        }
+    }
+
+    /** Loads the thread's messages so a selection can be shared on its own. */
+    async function loadShareMessagePicker() {
+        var picker = get('shareMessagePicker');
+        if (!picker) return;
+        if (!state.threadId) {
+            picker.hidden = true;
+            return;
+        }
+        try {
+            var res = await fetch(API + '/chats/' + encodeURIComponent(state.threadId), {
+                credentials: 'same-origin',
+                headers: { Accept: 'application/json' }
+            });
+            if (!res.ok) throw await readError(res);
+            var body = await res.json();
+            var messages = (body.messages || []).slice(-30);
+            picker.innerHTML = messages.map(function (message) {
+                var snippet = String(message.content || '').replace(/\s+/g, ' ').slice(0, 70);
+                return '<label class="share-message-option"><input type="checkbox" value="' +
+                    message.id + '"> <strong>' + message.role + '</strong>: ' + snippet + '</label>';
+            }).join('') || '<p class="setting-desc">This conversation has no messages yet.</p>';
+            picker.hidden = false;
+        } catch (error) {
+            picker.hidden = true;
+            shareStatus(error.message, 'error');
+        }
+    }
+
+    function selectedMessageIds() {
+        var picker = get('shareMessagePicker');
+        if (!picker) return [];
+        return Array.prototype.slice.call(picker.querySelectorAll('input[type="checkbox"]:checked'))
+            .map(function (input) { return input.value; });
     }
 
     function closeDialog() {
@@ -524,31 +623,49 @@
 
     async function createShare() {
         var thread = state.threadId;
-        var status = get('shareStatus');
         if (!thread) {
-            if (status) status.textContent = 'Open a conversation first.';
+            shareStatus('Open a conversation first.', 'error');
             return;
         }
 
         var visibility = get('shareVisibility');
         var password = get('sharePassword');
+        var selectedOnly = get('shareSelectedOnly');
         var payload = {
-            visibility: visibility && visibility.value === 'password_protected' ? 'password_protected' : 'public'
+            type: selectedOnly && selectedOnly.checked ? 'messages' : 'conversation',
+            conversationId: thread,
+            visibility: visibility && visibility.value === 'password_protected'
+                ? 'password_protected'
+                : 'public',
+            redactPii: get('shareRedactPii') ? get('shareRedactPii').checked : true
         };
+
         if (payload.visibility === 'password_protected') {
             var value = password ? String(password.value || '') : '';
             if (value.length < 4) {
-                if (status) status.textContent = 'A password of at least 4 characters is required.';
+                shareStatus('A password of at least 4 characters is required.', 'error');
                 return;
             }
             payload.password = value;
         }
 
+        var expiry = get('shareExpiry');
+        if (expiry && expiry.value !== '') payload.expiresInHours = Number(expiry.value);
+
+        if (payload.type === 'messages') {
+            var ids = selectedMessageIds();
+            if (ids.length === 0) {
+                shareStatus('Tick at least one message below.', 'error');
+                return;
+            }
+            payload.messageIds = ids;
+        }
+
         try {
-            var res = await fetch(API + '/chats/' + encodeURIComponent(thread) + '/shares', {
+            var res = await fetch(API + '/shares', {
                 method: 'POST',
                 credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
                 body: JSON.stringify(payload)
             });
             if (!res.ok) throw await readError(res);
@@ -558,9 +675,15 @@
             if (link) link.value = url;
             var result = get('shareResult');
             if (result) result.hidden = false;
-            if (status) status.textContent = 'Link created. Anyone with it can read this conversation.';
+            shareStatus(
+                payload.type === 'messages'
+                    ? 'Link created for the selected messages.'
+                    : 'Link created. Anyone with it can read this conversation.',
+                'ok'
+            );
+            await loadShareLinks();
         } catch (error) {
-            if (status) status.textContent = error.message;
+            shareStatus(error.message, 'error');
         }
     }
 
@@ -580,6 +703,9 @@
     function exportUrl(format, conversationId) {
         var thread = conversationId || state.threadId;
         if (!thread) return '';
+        if (format === 'attachments') {
+            return API + '/chats/' + encodeURIComponent(thread) + '/attachments';
+        }
         return API + '/chats/' + encodeURIComponent(thread) + '/export?format=' + encodeURIComponent(format);
     }
 
@@ -635,6 +761,25 @@
             createBtn.addEventListener('click', function (event) {
                 event.preventDefault();
                 createShare();
+            });
+        }
+
+        var selectedOnly = get('shareSelectedOnly');
+        if (selectedOnly) {
+            selectedOnly.addEventListener('change', function () {
+                if (selectedOnly.checked) loadShareMessagePicker();
+                else {
+                    var picker = get('shareMessagePicker');
+                    if (picker) picker.hidden = true;
+                }
+            });
+        }
+
+        var linksList = get('shareLinks');
+        if (linksList) {
+            linksList.addEventListener('click', function (event) {
+                var button = event.target.closest('[data-revoke-token]');
+                if (button) revokeLink(button.getAttribute('data-revoke-token'));
             });
         }
 

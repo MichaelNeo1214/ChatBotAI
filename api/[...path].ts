@@ -65,6 +65,20 @@ const ENGINE_PREFIXES = [
   '/api/research',
   '/api/images',
   '/api/storage',
+  '/api/voice',
+  '/api/tasks',
+  '/api/notifications',
+  '/api/activity',
+  '/api/projects',
+  '/api/workspaces',
+  '/api/collections',
+  '/api/assistants',
+  '/api/agents',
+  '/api/tools',
+  '/api/sandbox',
+  '/api/data-analysis',
+  '/api/search/global',
+  '/api/shares',
 ];
 
 /** True when `path` belongs to one of the engine route families. */

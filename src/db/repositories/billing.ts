@@ -313,3 +313,182 @@ export function updatePaymentStatus(
   ).run(status, paidAt ?? null, id);
   return result.changes > 0;
 }
+
+// ---------------------------------------------------------------------------
+// Dashboard and quota aggregates (Section 20)
+// ---------------------------------------------------------------------------
+
+export interface UsageTotals {
+  rows: number;
+  inputTokens: number;
+  outputTokens: number;
+  imageCount: number;
+  searchCount: number;
+  estimatedCostUsd: number;
+}
+
+export function usageTotals(input: {
+  userId: string;
+  startDate?: string;
+  endDate?: string;
+  credentialSource?: 'platform_free' | 'user_byok';
+}): UsageTotals {
+  let sql = `SELECT COUNT(*) AS rows,
+                    COALESCE(SUM(input_tokens), 0) AS input_tokens,
+                    COALESCE(SUM(output_tokens), 0) AS output_tokens,
+                    COALESCE(SUM(image_count), 0) AS image_count,
+                    COALESCE(SUM(search_count), 0) AS search_count,
+                    COALESCE(SUM(estimated_cost_usd), 0) AS estimated_cost_usd
+               FROM usage_logs WHERE user_id = ?`;
+  const params: SQLInputValue[] = [input.userId];
+  if (input.startDate !== undefined) {
+    sql += ` AND created_at >= ?`;
+    params.push(input.startDate);
+  }
+  if (input.endDate !== undefined) {
+    sql += ` AND created_at <= ?`;
+    params.push(input.endDate);
+  }
+  if (input.credentialSource !== undefined) {
+    sql += ` AND credential_source = ?`;
+    params.push(input.credentialSource);
+  }
+  const row = db.prepare(sql).get(...params) as Record<string, unknown> | undefined;
+  return {
+    rows: Number(row?.['rows'] ?? 0),
+    inputTokens: Number(row?.['input_tokens'] ?? 0),
+    outputTokens: Number(row?.['output_tokens'] ?? 0),
+    imageCount: Number(row?.['image_count'] ?? 0),
+    searchCount: Number(row?.['search_count'] ?? 0),
+    estimatedCostUsd: Math.round(Number(row?.['estimated_cost_usd'] ?? 0) * 10000) / 10000,
+  };
+}
+
+/** Token totals per credential source for the dashboard split. */
+export function usageBySource(input: {
+  userId: string;
+  startDate?: string;
+}): Record<'platform_free' | 'user_byok', UsageTotals> {
+  return {
+    platform_free: usageTotals({
+      userId: input.userId,
+      credentialSource: 'platform_free',
+      ...(input.startDate !== undefined ? { startDate: input.startDate } : {}),
+    }),
+    user_byok: usageTotals({
+      userId: input.userId,
+      credentialSource: 'user_byok',
+      ...(input.startDate !== undefined ? { startDate: input.startDate } : {}),
+    }),
+  };
+}
+
+export function usageDailySeries(input: {
+  userId: string;
+  days: number;
+}): Array<{ day: string; prompts: number; input: number; output: number; images: number; searches: number }> {
+  return db
+    .prepare(
+      `SELECT substr(created_at, 1, 10) AS day,
+              COUNT(*) AS prompts,
+              COALESCE(SUM(input_tokens), 0) AS input,
+              COALESCE(SUM(output_tokens), 0) AS output,
+              COALESCE(SUM(image_count), 0) AS images,
+              COALESCE(SUM(search_count), 0) AS searches
+         FROM usage_logs
+        WHERE user_id = ? AND created_at >= datetime('now', ?)
+        GROUP BY substr(created_at, 1, 10)
+        ORDER BY day ASC`,
+    )
+    .all(input.userId, `-${Math.min(Math.max(input.days, 1), 365)} days`) as unknown as Array<{
+    day: string;
+    prompts: number;
+    input: number;
+    output: number;
+    images: number;
+    searches: number;
+  }>;
+}
+
+/** Tokens spent in a calendar month, used by the monthly quota. */
+export function monthlyTokens(userId: string, startDate: string): number {
+  const row = db
+    .prepare(
+      `SELECT COALESCE(SUM(input_tokens + output_tokens), 0) AS tokens
+         FROM usage_logs WHERE user_id = ? AND created_at >= ?`,
+    )
+    .get(userId, startDate) as { tokens?: number } | undefined;
+  return Number(row?.tokens ?? 0);
+}
+
+export function monthlyImageCount(userId: string, startDate: string): number {
+  const row = db
+    .prepare(
+      `SELECT COALESCE(SUM(image_count), 0) AS count FROM usage_logs
+        WHERE user_id = ? AND created_at >= ?`,
+    )
+    .get(userId, startDate) as { count?: number } | undefined;
+  const generated = db
+    .prepare(`SELECT COUNT(*) AS count FROM generated_images WHERE user_id = ? AND created_at >= ?`)
+    .get(userId, startDate) as { count?: number } | undefined;
+  return Number(row?.count ?? 0) + Number(generated?.count ?? 0);
+}
+
+export function uploadedFileStats(userId: string): { count: number; maxBytes: number } {
+  const row = db
+    .prepare(
+      `SELECT COUNT(*) AS count, COALESCE(MAX(size_bytes), 0) AS max_bytes
+         FROM uploaded_files WHERE user_id = ?`,
+    )
+    .get(userId) as { count?: number; max_bytes?: number } | undefined;
+  return { count: Number(row?.count ?? 0), maxBytes: Number(row?.max_bytes ?? 0) };
+}
+
+export function countConversations(userId: string): number {
+  return Number(
+    (
+      db
+        .prepare(`SELECT COUNT(*) AS c FROM conversations WHERE user_id = ? AND deleted_at IS NULL`)
+        .get(userId) as { c?: number } | undefined
+    )?.c ?? 0,
+  );
+}
+
+export function countMessages(userId: string): number {
+  return Number(
+    (
+      db
+        .prepare(
+          `SELECT COUNT(*) AS c FROM messages m
+             JOIN conversations c ON c.id = m.conversation_id
+            WHERE c.user_id = ? AND c.deleted_at IS NULL`,
+        )
+        .get(userId) as { c?: number } | undefined
+    )?.c ?? 0,
+  );
+}
+
+export function getPaymentForUser(id: string, userId: string): PaymentRow | undefined {
+  return db
+    .prepare(`SELECT * FROM payments WHERE id = ? AND user_id = ?`)
+    .get(id, userId) as unknown as PaymentRow | undefined;
+}
+
+export function nextInvoiceNumber(now = new Date()): string {
+  const stamp = now.toISOString().slice(0, 10).replace(/-/g, '');
+  const suffix = Math.floor(Math.random() * 9000 + 1000);
+  return `INV-${stamp}-${suffix}`;
+}
+
+export function monthlyTokensByModel(
+  userId: string,
+  startDate: string,
+): Array<{ model_identifier: string; tokens: number }> {
+  return db
+    .prepare(
+      `SELECT model_identifier, COALESCE(SUM(input_tokens + output_tokens), 0) AS tokens
+         FROM usage_logs WHERE user_id = ? AND created_at >= ?
+        GROUP BY model_identifier ORDER BY tokens DESC`,
+    )
+    .all(userId, startDate) as unknown as Array<{ model_identifier: string; tokens: number }>;
+}

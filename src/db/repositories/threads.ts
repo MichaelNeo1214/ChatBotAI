@@ -29,6 +29,9 @@ export interface ThreadRow {
   is_archived: number;
   deleted_at: string | null;
   tags: string;
+  project_id: string | null;
+  folder_id: string | null;
+  is_favorite: number;
   active_leaf_message_id: string | null;
   model_id: string | null;
   credential_source: 'platform_free' | 'user_byok';
@@ -113,7 +116,7 @@ export function getThreadIncludingTrash(id: string, ownerId: string): ThreadRow 
     .get(id, ownerId, ownerId) as unknown as ThreadRow | undefined;
 }
 
-export type ThreadSort = 'newest' | 'oldest' | 'alphabetical';
+export type ThreadSort = 'newest' | 'oldest' | 'alphabetical' | 'updated';
 export type ThreadScope = 'active' | 'archived' | 'all';
 
 export interface ThreadListFilters {
@@ -191,6 +194,10 @@ export function listThreads(ownerId: string, filters: ThreadListFilters = {}): T
       break;
     case 'alphabetical':
       sql += ` ORDER BY title COLLATE NOCASE ASC`;
+      break;
+    case 'updated':
+      // "Updated" ignores the pin: it is the strictly most-recent order.
+      sql += ` ORDER BY updated_at DESC`;
       break;
     default:
       sql += ` ORDER BY is_pinned DESC, updated_at DESC`;

@@ -270,6 +270,33 @@ export const config = {
   },
 
   /**
+   * Voice chat and audio (Section 11).
+   *
+   * The deployment can pay for speech-to-text/text-to-speech with VOICE_API_KEY,
+   * exactly like IMAGE_API_KEY. When that key is absent every caller is expected
+   * to bring their own (X-Provider-Key) or, in the documented offline mode, the
+   * deterministic adapter answers so the UI still works. The browser's Web
+   * Speech API is the last fallback and lives entirely in js/voice.js.
+   */
+  voice: {
+    /** Deployment credential for audio calls; empty means "bring your own". */
+    apiKey: str('VOICE_API_KEY', ''),
+    /** Default provider slug when a request does not name one. */
+    provider: str('VOICE_PROVIDER', 'openai').toLowerCase(),
+    /** Optional OpenAI-compatible base URL for a self-hosted endpoint. */
+    baseUrl: str('VOICE_BASE_URL', '').replace(/\/+$/, ''),
+    /** Empty means the adapter's own default model. */
+    transcriptionModel: str('VOICE_TRANSCRIBE_MODEL', ''),
+    speechModel: str('VOICE_SPEECH_MODEL', ''),
+    /** Voice used when the client does not pick one. */
+    speechVoice: str('VOICE_SPEECH_VOICE', 'alloy'),
+    /** Decoded bytes accepted for one recording or upload. */
+    maxUploadBytes: positiveInt('VOICE_MAX_UPLOAD_BYTES', 15 * 1024 * 1024),
+    /** Characters accepted for one read-aloud request. */
+    maxTextLength: positiveInt('VOICE_MAX_TEXT_LENGTH', 24_000),
+  },
+
+  /**
    * The deployment's own credential for the platform-free pool.
    *
    * OPENROUTER_API_KEY wins when set so a deployment can serve the free pool on

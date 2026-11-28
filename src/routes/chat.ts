@@ -11,6 +11,16 @@ import {
   titleFromMessage,
 } from '../db/conversations.ts';
 import { HttpError, badRequest, notFound } from '../middleware/errors.ts';
+import { findUserById, getUserSettings } from '../db/repositories/users.ts';
+import { buildProjectContext } from '../services/projects/context.ts';
+import { resolveAssistantContext } from '../services/assistants/prompt.ts';
+import {
+  activeMemories,
+  buildSystemPrompt,
+  memoryBadge,
+  memoryGate,
+  recordCandidates,
+} from '../services/memory/context.ts';
 import { rateLimit } from '../middleware/rate-limit.ts';
 import type { ChatMessage } from '../providers/index.ts';
 import { validateForModel } from '../providers/capabilities.ts';
@@ -71,7 +81,15 @@ chatRouter.post('/', ownerLimiter, ipLimiter, async (req, res, next) => {
   let slotHeld = false;
 
   try {
-    const { message, conversationId, model, attachments, parameters } = req.body ?? {};
+    const {
+      message,
+      conversationId,
+      model,
+      attachments,
+      parameters,
+      allowTemporaryMemory,
+      memoryEnabled,
+    } = req.body ?? {};
 
     if (typeof message !== 'string' || message.trim() === '') {
       throw badRequest('"message" is required and must be a non-empty string');
@@ -85,6 +103,14 @@ chatRouter.post('/', ownerLimiter, ipLimiter, async (req, res, next) => {
     }
     if (model != null && typeof model !== 'string') {
       throw badRequest('"model" must be a string when provided');
+    }
+    if (allowTemporaryMemory != null && typeof allowTemporaryMemory !== 'boolean') {
+      throw badRequest('"allowTemporaryMemory" must be a boolean when provided');
+    }
+    // Per-conversation Memory switch. A client thread that is not stored on the
+    // server sends this per turn; a stored thread also carries the column.
+    if (memoryEnabled != null && typeof memoryEnabled !== 'boolean') {
+      throw badRequest('"memoryEnabled" must be a boolean when provided');
     }
     // Same validation as the serverless handler, so a bad slider value is a
     // clean 400 here too rather than a provider-side failure mid-stream.
@@ -156,6 +182,71 @@ chatRouter.post('/', ownerLimiter, ipLimiter, async (req, res, next) => {
 
     if (!conversation) throw notFound('Conversation not found');
 
+    // Memory and personalization (Section 8). The gate is evaluated once, so
+    // the read and the write below can never disagree: a Temporary Chat that
+    // did not opt in neither consumes nor creates memories.
+    const settings = req.userId !== undefined ? getUserSettings(req.userId) : undefined;
+    const gate = memoryGate({
+      ...(req.userId !== undefined ? { userId: req.userId } : {}),
+      ...(settings !== undefined ? { settings } : {}),
+      isTemporary: conversation.is_temporary === 1,
+      conversationMemoryEnabled:
+        memoryEnabled === false
+          ? 0
+          : conversation.memory_enabled !== undefined
+            ? conversation.memory_enabled
+            : 1,
+      allowTemporaryMemory: allowTemporaryMemory === true,
+    });
+    const memories = gate.allowed && req.userId !== undefined ? activeMemories(req.userId) : [];
+    const owner = req.userId !== undefined ? findUserById(req.userId) : undefined;
+    const systemPrompt = buildSystemPrompt({
+      ...(settings !== undefined ? { settings } : {}),
+      memories,
+      ...(owner !== undefined ? { userName: owner.name } : {}),
+    });
+    const usedMemories = memoryBadge(memories);
+
+    // Project context (Section 10.1): a conversation inside a project carries
+    // that project's instructions, scoped memories and file names. The block is
+    // null when the caller no longer has access, so a removed member stops
+    // receiving project context immediately.
+    const projectContext =
+      conversation.project_id !== undefined &&
+      conversation.project_id !== null &&
+      req.userId !== undefined
+        ? buildProjectContext({ projectId: conversation.project_id, userId: req.userId })
+        : null;
+    // Assistant context (Section 9.1): a conversation started from a custom
+    // assistant carries its instructions, style, enabled tools and
+    // knowledge-base file names. Resolved per turn so removing access takes
+    // effect immediately.
+    const assistantContext =
+      conversation.assistant_id !== undefined &&
+      conversation.assistant_id !== null &&
+      req.userId !== undefined
+        ? resolveAssistantContext(conversation.assistant_id, req.userId)
+        : null;
+
+    const injectedPrompt = [systemPrompt, projectContext, assistantContext?.prompt ?? null]
+      .filter((block): block is string => block !== null && block !== '')
+      .join('\n\n');
+
+    // Injected through `parameters.systemPrompt` rather than a system message:
+    // that is the channel every provider already understands, and it keeps the
+    // persisted transcript free of the injected block. A system prompt the user
+    // set themselves is kept first and the memory block appended to it.
+    const effectiveParameters =
+      injectedPrompt === ''
+        ? chatParameters
+        : {
+            ...chatParameters,
+            systemPrompt:
+              typeof chatParameters.systemPrompt === 'string' && chatParameters.systemPrompt !== ''
+                ? `${chatParameters.systemPrompt}\n\n${injectedPrompt}`
+                : injectedPrompt,
+          };
+
     // The history the model sees must not include the new message twice.
     const history: ChatMessage[] = listMessages(conversation.id)
       .filter((row) => row.role !== 'system')
@@ -186,6 +277,20 @@ chatRouter.post('/', ownerLimiter, ipLimiter, async (req, res, next) => {
       conversationId: conversation.id,
       model: conversation.model,
       credentialSource: target.credentialSource,
+      // The UI turns these into a "Used memory" badge with clickable details.
+      memoriesUsed: usedMemories,
+      memoryAllowed: gate.allowed,
+      memoryReason: gate.reason,
+      ...(assistantContext !== null
+        ? {
+            assistant: {
+              id: assistantContext.assistant.id,
+              name: assistantContext.assistant.name,
+              allowedTools: assistantContext.allowedTools,
+              greeting: assistantContext.greeting,
+            },
+          }
+        : {}),
     });
 
     // Stop generating if the browser navigates away or hits stop.
@@ -204,7 +309,7 @@ chatRouter.post('/', ownerLimiter, ipLimiter, async (req, res, next) => {
           },
         ],
         model: target.upstreamModel,
-        ...(Object.keys(chatParameters).length > 0 ? { parameters: chatParameters } : {}),
+        ...(Object.keys(effectiveParameters).length > 0 ? { parameters: effectiveParameters } : {}),
         signal: abort.signal,
       })) {
         answer += chunk;
@@ -228,7 +333,24 @@ chatRouter.post('/', ownerLimiter, ipLimiter, async (req, res, next) => {
     }
 
     const saved = addMessage(conversation.id, 'assistant', answer);
-    send('done', { messageId: saved.id, content: answer });
+
+    // Auto-detected candidates are stored as pending memories; the UI offers
+    // approve/reject, and they shape no answer until approved.
+    const candidates =
+      gate.allowed && req.userId !== undefined
+        ? recordCandidates({ userId: req.userId, conversationId: conversation.id, text })
+        : [];
+
+    send('done', {
+      messageId: saved.id,
+      content: answer,
+      memoriesUsed: usedMemories,
+      memoryCandidates: candidates.map((memory) => ({
+        id: memory.id,
+        category: memory.category,
+        content: memory.content,
+      })),
+    });
 
     // Metered after the turn completes: an aborted or failed turn produced no
     // answer, and the rate limiters already bounded the attempts.

@@ -4,23 +4,36 @@ import type { NextFunction, Request, Response } from 'express';
 import { ROOT_DIR, STATIC_FILES, STATIC_MOUNTS, config } from './config.ts';
 import { errorHandler, notFoundHandler } from './middleware/errors.ts';
 import { identifyOwner } from './middleware/owner.ts';
+import { activityRouter } from './routes/activity.ts';
+import { agentsRouter } from './routes/agents.ts';
+import { assistantsRouter } from './routes/assistants.ts';
 import { authRouter } from './routes/auth.ts';
 import { byokRouter } from './routes/byok.ts';
 import { canvasRouter } from './routes/canvas.ts';
 import { chatsRouter } from './routes/chats.ts';
 import { chatRouter } from './routes/chat.ts';
+import { collectionsRouter } from './routes/collections.ts';
 import { conversationsRouter } from './routes/conversations.ts';
+import { dataAnalysisRouter } from './routes/data-analysis.ts';
 import { healthRouter } from './routes/health.ts';
 import { imageRouter } from './routes/image.ts';
 import { imagesRouter } from './routes/images.ts';
 import { knowledgeRouter } from './routes/knowledge.ts';
 import { memoriesRouter } from './routes/memories.ts';
+import { globalSearchRouter } from './routes/global-search.ts';
 import { modelsRouter } from './routes/models.ts';
+import { notificationsRouter } from './routes/notifications.ts';
+import { projectsRouter } from './routes/projects.ts';
 import { researchRouter } from './routes/research.ts';
 import { searchRouter } from './routes/search.ts';
 import { settingsRouter } from './routes/settings.ts';
+import { sandboxRouter } from './routes/sandbox.ts';
 import { sharesRouter } from './routes/shares.ts';
 import { storageRouter } from './routes/storage.ts';
+import { tasksRouter } from './routes/tasks.ts';
+import { toolsRouter } from './routes/tools.ts';
+import { voiceRouter } from './routes/voice.ts';
+import { workspacesRouter } from './routes/workspaces.ts';
 
 /**
  * Headers a browser may send on a cross-origin request.
@@ -164,6 +177,14 @@ export function createApp() {
   // so this prefix gets the same larger ceiling and must be registered before
   // the shared 6 MB parser or the shared one would reject the body first.
   app.use('/api/images', express.json({ limit: '12mb' }));
+  // Audio arrives as base64 (~4/3 of the decoded bytes), and a one-minute
+  // recording is already megabytes, so voice gets its own larger ceiling. The
+  // routes still enforce the decoded-byte limit from VOICE_MAX_UPLOAD_BYTES.
+  app.use('/api/voice', express.json({ limit: '20mb' }));
+  // A spreadsheet arrives base64 for the data studio; XLSX of a few MB is
+  // normal, and base64 inflates it by a third.
+  app.use('/api/data-analysis', express.json({ limit: '16mb' }));
+  app.use('/api/sandbox', express.json({ limit: '1mb' }));
 
   // A chat turn may carry base64 images, so the body ceiling has to match the
   // attachment budget in providers/attachments.ts (~3 MB of base64 plus text).
@@ -188,9 +209,24 @@ export function createApp() {
   app.use('/api/shares', sharesRouter);
   app.use('/api/settings', settingsRouter);
   app.use('/api/knowledge', knowledgeRouter);
+  // The global palette owns the more specific prefix and must be mounted first,
+  // or `/api/search` would answer `/api/search/global` with a 404.
+  app.use('/api/search/global', globalSearchRouter);
   app.use('/api/search', searchRouter);
   app.use('/api/research', researchRouter);
   app.use('/api/storage', storageRouter);
+  app.use('/api/voice', voiceRouter);
+  app.use('/api/tasks', tasksRouter);
+  app.use('/api/notifications', notificationsRouter);
+  app.use('/api/activity', activityRouter);
+  app.use('/api/projects', projectsRouter);
+  app.use('/api/workspaces', workspacesRouter);
+  app.use('/api/collections', collectionsRouter);
+  app.use('/api/assistants', assistantsRouter);
+  app.use('/api/agents', agentsRouter);
+  app.use('/api/tools', toolsRouter);
+  app.use('/api/sandbox', sandboxRouter);
+  app.use('/api/data-analysis', dataAnalysisRouter);
 
   app.use('/api', notFoundHandler);
 

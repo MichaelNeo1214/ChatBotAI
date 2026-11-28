@@ -27,7 +27,7 @@ function lacks(source: string, pattern: RegExp, label: string): void {
  * nothing, which is worse than no button at all.
  */
 describe('no dead controls', () => {
-  const scripts = ['script.js', 'settings.js', 'ui.js', 'title.js', 'lightbox.js', 'share.js', 'share-view.js', 'chats.js', 'knowledge.js', 'search.js', 'images.js', 'voice.js', 'memory.js', 'canvas.js']
+  const scripts = ['script.js', 'settings.js', 'ui.js', 'title.js', 'lightbox.js', 'share.js', 'share-view.js', 'chats.js', 'knowledge.js', 'search.js', 'images.js', 'voice.js', 'memory.js', 'canvas.js', 'tasks.js', 'notifications.js', 'projects.js', 'global-search.js', 'assistants.js', 'tools-sandbox.js']
     .map((f) => read(`js/${f}`))
     .join('\n');
 
@@ -50,6 +50,19 @@ describe('no dead controls', () => {
     'workspaceNav',
     'wsMemory',
     'wsImageLibrary',
+    'wsCanvas',
+    // Target of the Memory drawer's aria-labelledby only.
+    'memoryDrawerTitle',
+    // Targets of aria-labelledby only (voice panels).
+    'voiceHistoryTitle',
+    'voiceToolsTitle',
+    'liveVoiceTitle',
+    // Targets of the task, notification and activity drawers' aria-labelledby only.
+    'tasksDrawerTitle',
+    'notificationsDrawerTitle',
+    'activityDrawerTitle',
+    // Target of the projects drawer's aria-labelledby only.
+    'projectsDrawerTitle',
   ]);
 
   const orphans = [...new Set(ids)].filter((id) => {
@@ -113,7 +126,9 @@ describe('voice panel is a real feature', () => {
     has(scriptJs, /data-tts-toggle/, 'message action');
     // The raw text travels in the attribute, escaped for attribute context.
     has(scriptJs, /data-tts-text="'\s*\+ escapeHtmlAttr\(text\)/, 'message action');
-    has(scriptJs, /copyAction \+ speakAction \+ regenerateAction/, 'assistant actions');
+    // A canvas entry point now sits between "read aloud" and "regenerate" for
+    // long replies and code blocks; the assistant-only placement is unchanged.
+    has(scriptJs, /copyAction \+ speakAction \+ canvasAction \+ regenerateAction/, 'assistant actions');
     lacks(scriptJs, /copyAction \+ editAction \+ speakAction/, 'user actions');
   });
 
@@ -145,13 +160,16 @@ describe('voice panel is a real feature', () => {
   it('degrades quietly where speech is unavailable', () => {
     has(voiceJs, /supported: !!synth && typeof global\.SpeechSynthesisUtterance === 'function'/, 'support check');
     has(voiceJs, /This browser has no speech synthesiser/, 'unsupported notice');
-    lacks(voiceJs, /throw new Error/, 'js/voice.js');
+    // Network failures are surfaced by rejecting a promise inside a handler;
+    // the module never throws while loading in a browser without a speech
+    // engine. The unsupported path only sets a notice and returns.
+    lacks(voiceJs, /throw new Error\('This browser/, 'js/voice.js');
   });
 });
 
 describe('offline and caching', () => {
   it('bumps the cache so new assets are actually fetched', () => {
-    has(sw, /const CACHE_NAME = 'chatbotai-static-v9'/, 'sw.js');
+    has(sw, /const CACHE_NAME = 'chatbotai-static-v12'/, 'sw.js');
     // Assert the behaviour, not the prose: a cache hit is returned from the
     // cache and the network refresh is issued in the background.
     has(sw, /addEventListener\('fetch'/, 'fetch handler');

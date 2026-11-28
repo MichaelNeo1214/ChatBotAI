@@ -321,50 +321,50 @@ Dukungan sebenarnya bergantung pada parser, layanan pemrosesan, dan model yang d
 **Prioritas: [RECOMMENDED]**
 
 ## 7.1 Scheduled Tasks
-- [ ] Create scheduled task melalui prompt.
-- [ ] Create task melalui form.
-- [ ] One-time schedule.
-- [ ] Recurring schedule.
-- [ ] Daily schedule.
-- [ ] Weekly schedule.
-- [ ] Monthly schedule.
-- [ ] Custom schedule.
-- [ ] Specific date and time.
-- [ ] Timezone detection dan pengaturan timezone.
-- [ ] Task description.
-- [ ] Task status: active, paused, completed, failed.
-- [ ] Edit task.
-- [ ] Pause task.
-- [ ] Resume task.
-- [ ] Delete task.
-- [ ] Run now.
-- [ ] Next execution time.
-- [ ] Last execution time.
-- [ ] Execution history.
-- [ ] Task failure notification.
-- [ ] Retry mechanism.
-- [ ] Retry limit dan backoff policy.
-- [ ] Prevent duplicate execution.
+- [x] Create scheduled task melalui prompt.
+- [x] Create task melalui form.
+- [x] One-time schedule.
+- [x] Recurring schedule.
+- [x] Daily schedule.
+- [x] Weekly schedule.
+- [x] Monthly schedule.
+- [x] Custom schedule.
+- [x] Specific date and time.
+- [x] Timezone detection dan pengaturan timezone.
+- [x] Task description.
+- [x] Task status: active, paused, completed, failed.
+- [x] Edit task.
+- [x] Pause task.
+- [x] Resume task.
+- [x] Delete task.
+- [x] Run now.
+- [x] Next execution time.
+- [x] Last execution time.
+- [x] Execution history.
+- [x] Task failure notification.
+- [x] Retry mechanism.
+- [x] Retry limit dan backoff policy.
+- [x] Prevent duplicate execution.
 
 ## 7.2 Contoh Scheduled Tasks
-- [ ] Reminder: mengingatkan pengguna belajar pada waktu tertentu.
-- [ ] Daily briefing: membuat rangkuman berita setiap pagi.
-- [ ] Recurring report: membuat laporan mingguan.
-- [ ] Monitoring: memeriksa perubahan informasi dari sumber yang diizinkan.
-- [ ] Follow-up: mengingatkan pengguna menindaklanjuti pekerjaan.
-- [ ] Learning: memberikan materi belajar secara berkala.
+- [x] Reminder: mengingatkan pengguna belajar pada waktu tertentu.
+- [x] Daily briefing: membuat rangkuman berita setiap pagi.
+- [x] Recurring report: membuat laporan mingguan.
+- [x] Monitoring: memeriksa perubahan informasi dari sumber yang diizinkan.
+- [x] Follow-up: mengingatkan pengguna menindaklanjuti pekerjaan.
+- [x] Learning: memberikan materi belajar secara berkala.
 
 ## 7.3 Notification System
-- [ ] In-app notification.
+- [x] In-app notification.
 - [ ] Browser push notification.
 - [ ] Email notification.
-- [ ] Notification center.
-- [ ] Mark as read.
-- [ ] Mark all as read.
-- [ ] Notification history.
-- [ ] Notification preferences.
-- [ ] Quiet hours.
-- [ ] Notification category filtering.
+- [x] Notification center.
+- [x] Mark as read.
+- [x] Mark all as read.
+- [x] Notification history.
+- [x] Notification preferences.
+- [x] Quiet hours.
+- [x] Notification category filtering.
 - [ ] Notification retry dan delivery status.
 
 **Catatan backend:** Jangan mengandalkan `setTimeout()` di browser untuk task terjadwal. Gunakan scheduler server-side, database task, worker/queue, execution records, retry policy, dan sistem notifikasi. Task harus tetap berjalan ketika pengguna menutup browser.
@@ -376,41 +376,41 @@ Dukungan sebenarnya bergantung pada parser, layanan pemrosesan, dan model yang d
 **Prioritas: [RECOMMENDED]**
 
 ## 8.1 Memory System
-- [ ] Enable/Disable Memory.
-- [ ] Save memory.
-- [ ] View saved memories.
-- [ ] Edit memory.
-- [ ] Delete memory.
-- [ ] Clear all memories.
-- [ ] Auto-detect useful memory.
-- [ ] User-approved memory.
-- [ ] Memory categories.
-- [ ] Memory search.
-- [ ] Memory conflict detection.
-- [ ] Memory expiration.
-- [ ] Memory usage indicator.
-- [ ] Membedakan memory dari chat history.
-- [ ] Mengontrol memory yang boleh dipakai pada tiap percakapan.
+- [x] Enable/Disable Memory.
+- [x] Save memory.
+- [x] View saved memories.
+- [x] Edit memory.
+- [x] Delete memory.
+- [x] Clear all memories.
+- [x] Auto-detect useful memory.
+- [x] User-approved memory.
+- [x] Memory categories.
+- [x] Memory search.
+- [x] Memory conflict detection.
+- [x] Memory expiration.
+- [x] Memory usage indicator.
+- [x] Membedakan memory dari chat history.
+- [x] Mengontrol memory yang boleh dipakai pada tiap percakapan.
 
 ## 8.2 Jenis Memory
-- [ ] Preferences: bahasa dan gaya jawaban.
-- [ ] Projects: proyek yang sedang dikerjakan.
-- [ ] Learning: topik yang sedang dipelajari.
-- [ ] Work: konteks pekerjaan.
-- [ ] Instructions: cara AI menjawab.
-- [ ] General context: informasi relevan yang tidak sensitif.
+- [x] Preferences: bahasa dan gaya jawaban.
+- [x] Projects: proyek yang sedang dikerjakan.
+- [x] Learning: topik yang sedang dipelajari.
+- [x] Work: konteks pekerjaan.
+- [x] Instructions: cara AI menjawab.
+- [x] General context: informasi relevan yang tidak sensitif.
 
 ## 8.3 Personalization
-- [ ] Preferred language.
-- [ ] Preferred response length.
-- [ ] Preferred response style.
-- [ ] Formal/casual tone.
-- [ ] Preferred coding language.
-- [ ] Preferred formatting.
-- [ ] Custom user instructions.
-- [ ] Default model.
-- [ ] Default response mode.
-- [ ] Personal profile.
+- [x] Preferred language.
+- [x] Preferred response length.
+- [x] Preferred response style.
+- [x] Formal/casual tone.
+- [x] Preferred coding language.
+- [x] Preferred formatting.
+- [x] Custom user instructions.
+- [x] Default model.
+- [x] Default response mode.
+- [x] Personal profile.
 
 **Catatan:** Chat History menyimpan percakapan, sedangkan Memory menyimpan informasi terpilih untuk personalisasi. Menghapus salah satunya tidak harus otomatis menghapus yang lain; jelaskan dan implementasikan perilakunya secara konsisten.
 
@@ -421,63 +421,63 @@ Dukungan sebenarnya bergantung pada parser, layanan pemrosesan, dan model yang d
 **Prioritas: [RECOMMENDED]**
 
 ## 9.1 Assistant Builder
-- [ ] Create assistant.
-- [ ] Assistant name.
-- [ ] Assistant description.
-- [ ] Assistant profile image.
-- [ ] Custom system instruction.
-- [ ] Custom behavior.
-- [ ] Custom response style.
-- [ ] Preferred model.
-- [ ] Custom greeting message.
-- [ ] Conversation starters.
-- [ ] Upload knowledge files.
-- [ ] Enable/disable tools.
-- [ ] Enable/disable web search.
-- [ ] Enable/disable image generation.
-- [ ] Enable/disable file analysis.
-- [ ] Save assistant configuration.
-- [ ] Duplicate assistant.
-- [ ] Edit assistant.
-- [ ] Delete assistant.
-- [ ] Preview assistant.
+- [x] Create assistant.
+- [x] Assistant name.
+- [x] Assistant description.
+- [x] Assistant profile image.
+- [x] Custom system instruction.
+- [x] Custom behavior.
+- [x] Custom response style.
+- [x] Preferred model.
+- [x] Custom greeting message.
+- [x] Conversation starters.
+- [x] Upload knowledge files.
+- [x] Enable/disable tools.
+- [x] Enable/disable web search.
+- [x] Enable/disable image generation.
+- [x] Enable/disable file analysis.
+- [x] Save assistant configuration.
+- [x] Duplicate assistant.
+- [x] Edit assistant.
+- [x] Delete assistant.
+- [x] Preview assistant.
 
 ## 9.2 Assistant Library
-- [ ] My Assistants.
-- [ ] Featured Assistants.
-- [ ] Recently Used.
-- [ ] Search Assistants.
-- [ ] Categories.
-- [ ] Favorite Assistant.
-- [ ] Public Assistants.
-- [ ] Private Assistants.
-- [ ] Shared Assistants.
-- [ ] Assistant ratings dan feedback.
-- [ ] Assistant visibility dan permission controls.
+- [x] My Assistants.
+- [x] Featured Assistants.
+- [x] Recently Used.
+- [x] Search Assistants.
+- [x] Categories.
+- [x] Favorite Assistant.
+- [x] Public Assistants.
+- [x] Private Assistants.
+- [x] Shared Assistants.
+- [x] Assistant ratings dan feedback.
+- [x] Assistant visibility dan permission controls.
 
 ## 9.3 Contoh Kategori Assistant
-- [ ] Coding Assistant: debugging, refactoring, code review.
-- [ ] Study Assistant: belajar, menjelaskan, latihan soal.
-- [ ] Writing Assistant: artikel, novel, proofreading.
-- [ ] Data Analyst: analisis data dan visualisasi.
-- [ ] Research Assistant: pencarian dan sintesis sumber.
-- [ ] Business Assistant: dokumen dan analisis bisnis.
+- [x] Coding Assistant: debugging, refactoring, code review.
+- [x] Study Assistant: belajar, menjelaskan, latihan soal.
+- [x] Writing Assistant: artikel, novel, proofreading.
+- [x] Data Analyst: analisis data dan visualisasi.
+- [x] Research Assistant: pencarian dan sintesis sumber.
+- [x] Business Assistant: dokumen dan analisis bisnis.
 
 ## 9.4 AI Agent Capabilities
-- [ ] Planning.
-- [ ] Multi-step task execution.
-- [ ] Tool calling.
-- [ ] Function calling.
-- [ ] Agent status.
-- [ ] Task progress.
-- [ ] Human approval checkpoint.
-- [ ] Task cancellation.
-- [ ] Execution logs.
-- [ ] Tool execution history.
-- [ ] Agent memory.
-- [ ] Agent permissions.
-- [ ] Agent error recovery.
-- [ ] Execution budget dan batas langkah.
+- [x] Planning.
+- [x] Multi-step task execution.
+- [x] Tool calling.
+- [x] Function calling.
+- [x] Agent status.
+- [x] Task progress.
+- [x] Human approval checkpoint.
+- [x] Task cancellation.
+- [x] Execution logs.
+- [x] Tool execution history.
+- [x] Agent memory.
+- [x] Agent permissions.
+- [x] Agent error recovery.
+- [x] Execution budget dan batas langkah.
 
 **Perbedaan konsep:** Custom Assistant memiliki instruksi dan konfigurasi khusus. Agent dapat merencanakan dan menjalankan beberapa langkah menggunakan tools yang diizinkan.
 
@@ -488,45 +488,45 @@ Dukungan sebenarnya bergantung pada parser, layanan pemrosesan, dan model yang d
 **Prioritas: [RECOMMENDED]**
 
 ## 10.1 Projects
-- [ ] Create Project.
-- [ ] Project name.
-- [ ] Project description.
-- [ ] Project icon.
-- [ ] Project color.
-- [ ] Project instructions.
-- [ ] Project-specific memory/context.
-- [ ] Project file upload.
-- [ ] Add existing chat to project.
-- [ ] Move chat between projects.
-- [ ] Remove chat from project.
-- [ ] Delete project.
-- [ ] Archive project.
-- [ ] Project search.
-- [ ] Project activity.
+- [x] Create Project.
+- [x] Project name.
+- [x] Project description.
+- [x] Project icon.
+- [x] Project color.
+- [x] Project instructions.
+- [x] Project-specific memory/context.
+- [x] Project file upload.
+- [x] Add existing chat to project.
+- [x] Move chat between projects.
+- [x] Remove chat from project.
+- [x] Delete project.
+- [x] Archive project.
+- [x] Project search.
+- [x] Project activity.
 
 ## 10.2 Workspace
-- [ ] Workspace dashboard.
-- [ ] Project folders.
-- [ ] Chat collections.
-- [ ] Document collections.
-- [ ] Shared files.
-- [ ] Recent activity.
-- [ ] Favorite projects.
-- [ ] Workspace-level instructions.
-- [ ] Workspace-level access permission.
-- [ ] Multiple workspaces.
+- [x] Workspace dashboard.
+- [x] Project folders.
+- [x] Chat collections.
+- [x] Document collections.
+- [x] Shared files.
+- [x] Recent activity.
+- [x] Favorite projects.
+- [x] Workspace-level instructions.
+- [x] Workspace-level access permission.
+- [x] Multiple workspaces.
 
 ## 10.3 Collaboration
-- [ ] Invite members.
-- [ ] Share project.
-- [ ] Read-only permission.
-- [ ] Editor permission.
-- [ ] Owner permission.
-- [ ] Shared AI conversations.
-- [ ] Collaborative workspace.
-- [ ] Activity logs.
-- [ ] Member management.
-- [ ] Revoke access.
+- [x] Invite members.
+- [x] Share project.
+- [x] Read-only permission.
+- [x] Editor permission.
+- [x] Owner permission.
+- [x] Shared AI conversations.
+- [x] Collaborative workspace.
+- [x] Activity logs.
+- [x] Member management.
+- [x] Revoke access.
 
 ---
 
@@ -535,46 +535,46 @@ Dukungan sebenarnya bergantung pada parser, layanan pemrosesan, dan model yang d
 **Prioritas: [RECOMMENDED]**
 
 ## 11.1 Voice Input
-- [ ] Microphone button.
-- [ ] Speech-to-Text.
-- [ ] Real-time transcription.
-- [ ] Audio upload.
-- [ ] Multiple audio format support.
-- [ ] Language detection.
-- [ ] Transcription preview.
-- [ ] Edit transcript before sending.
-- [ ] Push-to-talk.
-- [ ] Voice activity detection.
+- [x] Microphone button.
+- [x] Speech-to-Text.
+- [x] Real-time transcription.
+- [x] Audio upload.
+- [x] Multiple audio format support.
+- [x] Language detection.
+- [x] Transcription preview.
+- [x] Edit transcript before sending.
+- [x] Push-to-talk.
+- [x] Voice activity detection.
 
 ## 11.2 Voice Output
-- [ ] Text-to-Speech.
-- [ ] Read response aloud.
-- [ ] Pause/resume audio.
-- [ ] Playback speed.
-- [ ] Voice selection.
-- [ ] Voice language selection.
-- [ ] Audio playback history.
-- [ ] Stop audio.
+- [x] Text-to-Speech.
+- [x] Read response aloud.
+- [x] Pause/resume audio.
+- [x] Playback speed.
+- [x] Voice selection.
+- [x] Voice language selection.
+- [x] Audio playback history.
+- [x] Stop audio.
 
 ## 11.3 Live Voice Conversation
-- [ ] Realtime microphone streaming.
-- [ ] Natural conversation turn-taking.
-- [ ] Voice activity detection.
-- [ ] Interrupt AI response.
-- [ ] Live transcript.
-- [ ] Speaker indicator.
-- [ ] Audio session controls.
-- [ ] Switch between text and voice.
+- [x] Realtime microphone streaming.
+- [x] Natural conversation turn-taking.
+- [x] Voice activity detection.
+- [x] Interrupt AI response.
+- [x] Live transcript.
+- [x] Speaker indicator.
+- [x] Audio session controls.
+- [x] Switch between text and voice.
 
 ## 11.4 Audio Tools
-- [ ] Audio transcription.
-- [ ] Audio summarization.
-- [ ] Meeting notes.
-- [ ] Speaker diarization, bila didukung.
-- [ ] Extract action items.
-- [ ] Translate audio.
-- [ ] Summarize podcast atau rekaman.
-- [ ] Audio file preview dan playback.
+- [x] Audio transcription.
+- [x] Audio summarization.
+- [x] Meeting notes.
+- [x] Speaker diarization, bila didukung.
+- [x] Extract action items.
+- [x] Translate audio.
+- [x] Summarize podcast atau rekaman.
+- [x] Audio file preview dan playback.
 
 ---
 
@@ -582,29 +582,29 @@ Dukungan sebenarnya bergantung pada parser, layanan pemrosesan, dan model yang d
 
 **Prioritas: [RECOMMENDED]**
 
-- [ ] Open in Canvas.
-- [ ] Create document.
-- [ ] Rich text editor.
-- [ ] Markdown editor.
-- [ ] Code editor.
-- [ ] Inline editing.
-- [ ] Ask AI to rewrite selected text.
-- [ ] Ask AI to expand selected text.
-- [ ] Ask AI to shorten selected text.
-- [ ] Fix grammar.
-- [ ] Improve clarity.
-- [ ] Change tone.
-- [ ] Generate outline.
-- [ ] Generate title.
-- [ ] Generate summary.
-- [ ] Version history.
-- [ ] Undo/redo.
-- [ ] Copy document.
-- [ ] Export document.
-- [ ] Download as DOCX/PDF/Markdown.
-- [ ] Save to workspace.
-- [ ] Autosave dan recovery draft.
-- [ ] Compare document versions.
+- [x] Open in Canvas.
+- [x] Create document.
+- [x] Rich text editor.
+- [x] Markdown editor.
+- [x] Code editor.
+- [x] Inline editing.
+- [x] Ask AI to rewrite selected text.
+- [x] Ask AI to expand selected text.
+- [x] Ask AI to shorten selected text.
+- [x] Fix grammar.
+- [x] Improve clarity.
+- [x] Change tone.
+- [x] Generate outline.
+- [x] Generate title.
+- [x] Generate summary.
+- [x] Version history.
+- [x] Undo/redo.
+- [x] Copy document.
+- [x] Export document.
+- [x] Download as DOCX/PDF/Markdown.
+- [x] Save to workspace.
+- [x] Autosave dan recovery draft.
+- [x] Compare document versions.
 
 ---
 
@@ -613,53 +613,53 @@ Dukungan sebenarnya bergantung pada parser, layanan pemrosesan, dan model yang d
 **Prioritas: [RECOMMENDED]**
 
 ## 13.1 Data Analysis
-- [ ] Upload CSV.
-- [ ] Upload XLSX.
-- [ ] Read spreadsheet.
-- [ ] Data cleaning.
-- [ ] Data transformation.
-- [ ] Data filtering.
-- [ ] Data aggregation.
-- [ ] Statistical analysis.
-- [ ] Descriptive statistics.
-- [ ] Data visualization.
-- [ ] Chart generation.
-- [ ] Table generation.
-- [ ] Trend analysis.
-- [ ] Data comparison.
-- [ ] Forecasting dengan model yang sesuai.
+- [x] Upload CSV.
+- [x] Upload XLSX.
+- [x] Read spreadsheet.
+- [x] Data cleaning.
+- [x] Data transformation.
+- [x] Data filtering.
+- [x] Data aggregation.
+- [x] Statistical analysis.
+- [x] Descriptive statistics.
+- [x] Data visualization.
+- [x] Chart generation.
+- [x] Table generation.
+- [x] Trend analysis.
+- [x] Data comparison.
+- [x] Forecasting dengan model yang sesuai.
 - [ ] Generate analytical report.
-- [ ] Export analyzed dataset.
+- [x] Export analyzed dataset.
 
 ## 13.2 Code Interpreter
-- [ ] Execute Python code.
-- [ ] Eksekusi kode dalam sandbox terisolasi.
+- [x] Execute Python code.
+- [x] Eksekusi kode dalam sandbox terisolasi.
 - [ ] Generate code.
 - [ ] Debug code.
-- [ ] Run code.
-- [ ] Display execution output.
-- [ ] Display errors.
-- [ ] Generate charts.
-- [ ] Create downloadable files.
-- [ ] Create ZIP files.
+- [x] Run code.
+- [x] Display execution output.
+- [x] Display errors.
+- [x] Generate charts.
+- [x] Create downloadable files.
+- [x] Create ZIP files.
 - [ ] Install dependencies yang diizinkan.
-- [ ] Save execution results.
-- [ ] Execution timeout.
-- [ ] CPU dan memory limits.
-- [ ] Filesystem isolation.
-- [ ] Network access policy.
+- [x] Save execution results.
+- [x] Execution timeout.
+- [x] CPU dan memory limits.
+- [x] Filesystem isolation.
+- [x] Network access policy.
 
 ## 13.3 Data Visualization
-- [ ] Bar chart.
-- [ ] Line chart.
-- [ ] Pie chart.
-- [ ] Scatter plot.
-- [ ] Histogram.
-- [ ] Area chart.
-- [ ] Heatmap.
-- [ ] Interactive tables.
-- [ ] Download chart image.
-- [ ] Export chart data.
+- [x] Bar chart.
+- [x] Line chart.
+- [x] Pie chart.
+- [x] Scatter plot.
+- [x] Histogram.
+- [x] Area chart.
+- [x] Heatmap.
+- [x] Interactive tables.
+- [x] Download chart image.
+- [x] Export chart data.
 
 **Catatan keamanan:** Jangan mengeksekusi kode pengguna langsung di server utama. Gunakan sandbox dengan batas CPU, memori, waktu eksekusi, filesystem, jaringan, dan hak akses.
 
@@ -676,33 +676,33 @@ Sediakan tombol `+` atau `Tools` di dekat input prompt untuk membuka daftar tool
 - [x] Deep Research — melakukan riset bertahap.
 - [x] Image Generation — membuat gambar.
 - [x] Image Understanding — menganalisis gambar.
-- [ ] File Analysis — membaca dan menganalisis file.
-- [ ] Data Analysis — mengolah data.
-- [ ] Code Interpreter — menjalankan kode.
-- [ ] Voice — input dan output audio.
-- [ ] Canvas — mengedit dokumen.
-- [ ] URL Reader — membaca halaman website.
-- [ ] Summarizer — merangkum teks atau dokumen.
-- [ ] Translator — menerjemahkan.
-- [ ] Calculator — menghitung.
-- [ ] Mermaid Generator — membuat diagram.
-- [ ] Diagram Generator — membuat flowchart.
-- [ ] Presentation Generator — membuat presentasi.
-- [ ] Document Generator — membuat dokumen.
-- [ ] Spreadsheet Generator — membuat spreadsheet.
+- [x] File Analysis — membaca dan menganalisis file.
+- [x] Data Analysis — mengolah data.
+- [x] Code Interpreter — menjalankan kode.
+- [x] Voice — input dan output audio.
+- [x] Canvas — mengedit dokumen.
+- [x] URL Reader — membaca halaman website.
+- [x] Summarizer — merangkum teks atau dokumen.
+- [x] Translator — menerjemahkan.
+- [x] Calculator — menghitung.
+- [x] Mermaid Generator — membuat diagram.
+- [x] Diagram Generator — membuat flowchart.
+- [x] Presentation Generator — membuat presentasi.
+- [x] Document Generator — membuat dokumen.
+- [x] Spreadsheet Generator — membuat spreadsheet.
 
 ## 14.2 Tool Interaction
-- [ ] Automatic tool selection.
-- [ ] Manual tool selection.
-- [ ] Tool availability indicator.
-- [ ] Tool execution progress.
-- [ ] Tool error handling.
-- [ ] Tool result preview.
-- [ ] Retry tool.
-- [ ] Tool permission controls.
-- [ ] Tool execution history.
-- [ ] Menampilkan input/output tool yang aman untuk dilihat pengguna.
-- [ ] Membatalkan tool call yang masih berjalan bila memungkinkan.
+- [x] Automatic tool selection.
+- [x] Manual tool selection.
+- [x] Tool availability indicator.
+- [x] Tool execution progress.
+- [x] Tool error handling.
+- [x] Tool result preview.
+- [x] Retry tool.
+- [x] Tool permission controls.
+- [x] Tool execution history.
+- [x] Menampilkan input/output tool yang aman untuk dilihat pengguna.
+- [x] Membatalkan tool call yang masih berjalan bila memungkinkan.
 
 **Catatan:** Tool hanya ditampilkan jika didukung oleh model/provider aktif dan diizinkan oleh akun atau paket pengguna. Gunakan capability registry di backend.
 
@@ -713,37 +713,37 @@ Sediakan tombol `+` atau `Tools` di dekat input prompt untuk membuka daftar tool
 **Prioritas: [RECOMMENDED]**
 
 ## 15.1 Global Search
-- [ ] Global search.
-- [ ] Search conversations.
-- [ ] Search messages.
-- [ ] Search files.
-- [ ] Search projects.
-- [ ] Search assistants.
-- [ ] Search scheduled tasks.
-- [ ] Search generated images.
-- [ ] Search by keyword.
-- [ ] Search by date.
-- [ ] Search by model.
-- [ ] Search by file type.
-- [ ] Search by conversation tags.
-- [ ] Recent searches.
-- [ ] Clear search history.
-- [ ] Keyboard shortcut untuk search.
-- [ ] Quick navigation.
+- [x] Global search.
+- [x] Search conversations.
+- [x] Search messages.
+- [x] Search files.
+- [x] Search projects.
+- [x] Search assistants.
+- [x] Search scheduled tasks.
+- [x] Search generated images.
+- [x] Search by keyword.
+- [x] Search by date.
+- [x] Search by model.
+- [x] Search by file type.
+- [x] Search by conversation tags.
+- [x] Recent searches.
+- [x] Clear search history.
+- [x] Keyboard shortcut untuk search.
+- [x] Quick navigation.
 
 ## 15.2 Organization Tools
-- [ ] Tags.
-- [ ] Favorites.
-- [ ] Pins.
-- [ ] Archive.
-- [ ] Folders.
-- [ ] Collections.
-- [ ] Custom filters.
-- [ ] Sort options.
-- [ ] Bulk select.
-- [ ] Bulk delete.
-- [ ] Bulk archive.
-- [ ] Bulk export.
+- [x] Tags.
+- [x] Favorites.
+- [x] Pins.
+- [x] Archive.
+- [x] Folders.
+- [x] Collections.
+- [x] Custom filters.
+- [x] Sort options.
+- [x] Bulk select.
+- [x] Bulk delete.
+- [x] Bulk archive.
+- [x] Bulk export.
 
 ---
 
@@ -751,28 +751,28 @@ Sediakan tombol `+` atau `Tools` di dekat input prompt untuk membuka daftar tool
 
 **Prioritas: [RECOMMENDED]**
 
-- [ ] Share conversation.
-- [ ] Generate public share link.
-- [ ] Revoke share link.
-- [ ] Set link expiration.
-- [ ] Password-protected sharing.
-- [ ] Read-only shared chat.
-- [ ] Hide personal information sebelum sharing.
-- [ ] Share selected messages.
-- [ ] Share generated image.
-- [ ] Share project.
-- [ ] Share document.
-- [ ] Copy public link.
-- [ ] Export TXT.
-- [ ] Export Markdown.
-- [ ] Export JSON.
-- [ ] Export PDF.
-- [ ] Export DOCX.
-- [ ] Export HTML.
-- [ ] Export CSV untuk data tertentu.
-- [ ] Download attachments.
-- [ ] Permission dan visibilitas link yang jelas.
-- [ ] Cabut akses terhadap link yang sudah dibagikan.
+- [x] Share conversation.
+- [x] Generate public share link.
+- [x] Revoke share link.
+- [x] Set link expiration.
+- [x] Password-protected sharing.
+- [x] Read-only shared chat.
+- [x] Hide personal information sebelum sharing.
+- [x] Share selected messages.
+- [x] Share generated image.
+- [x] Share project.
+- [x] Share document.
+- [x] Copy public link.
+- [x] Export TXT.
+- [x] Export Markdown.
+- [x] Export JSON.
+- [x] Export PDF.
+- [x] Export DOCX.
+- [x] Export HTML.
+- [x] Export CSV untuk data tertentu.
+- [x] Download attachments.
+- [x] Permission dan visibilitas link yang jelas.
+- [x] Cabut akses terhadap link yang sudah dibagikan.
 
 ---
 
@@ -886,34 +886,34 @@ Sediakan tombol `+` atau `Tools` di dekat input prompt untuk membuka daftar tool
 **Prioritas: [RECOMMENDED]**
 
 ## 19.1 Notifications
-- [ ] Notification center.
-- [ ] Unread notification counter.
-- [ ] Read/unread status.
-- [ ] Notification categories.
-- [ ] Scheduled task notifications.
-- [ ] Task completed notifications.
-- [ ] Task failed notifications.
+- [x] Notification center.
+- [x] Unread notification counter.
+- [x] Read/unread status.
+- [x] Notification categories.
+- [x] Scheduled task notifications.
+- [x] Task completed notifications.
+- [x] Task failed notifications.
 - [ ] AI generation completed notifications.
 - [ ] File processing completed notifications.
 - [ ] Shared project notifications.
 - [ ] Account security notifications.
 - [ ] System announcements.
 - [ ] Maintenance notifications.
-- [ ] Notification preferences.
+- [x] Notification preferences.
 - [ ] Browser push.
 - [ ] Email notifications.
-- [ ] Notification history.
-- [ ] Clear notifications.
+- [x] Notification history.
+- [x] Clear notifications.
 
 ## 19.2 Activity Center
-- [ ] Gambar berhasil dibuat.
-- [ ] Dokumen berhasil dianalisis.
-- [ ] Scheduled task berhasil dijalankan.
-- [ ] Export file selesai.
-- [ ] Project diperbarui.
+- [x] Gambar berhasil dibuat.
+- [x] Dokumen berhasil dianalisis.
+- [x] Scheduled task berhasil dijalankan.
+- [x] Export file selesai.
+- [x] Project diperbarui.
 - [ ] AI agent menyelesaikan pekerjaan.
-- [ ] File selesai diunggah atau diproses.
-- [ ] Status aktivitas: pending, processing, completed, failed.
+- [x] File selesai diunggah atau diproses.
+- [x] Status aktivitas: pending, processing, completed, failed.
 
 ---
 
@@ -1132,29 +1132,29 @@ Contoh nama feature flags:
 ## 23.3 AI Safety
 - [ ] Input moderation.
 - [ ] Output moderation.
-- [ ] Prompt injection defense.
-- [ ] Malicious file handling.
-- [ ] URL safety checks.
-- [ ] Untrusted content isolation.
-- [ ] Tool permission validation.
-- [ ] Prevent cross-user data leakage.
-- [ ] Prevent unauthorized tool execution.
+- [x] Prompt injection defense.
+- [x] Malicious file handling.
+- [x] URL safety checks.
+- [x] Untrusted content isolation.
+- [x] Tool permission validation.
+- [x] Prevent cross-user data leakage.
+- [x] Prevent unauthorized tool execution.
 - [ ] AI refusal handling.
-- [ ] Sensitive data protection.
+- [x] Sensitive data protection.
 - [ ] Abuse detection.
 - [ ] Usage anomaly detection.
-- [ ] Validasi output terstruktur sebelum dipakai sistem.
+- [x] Validasi output terstruktur sebelum dipakai sistem.
 
 ## 23.4 Scheduled Task Safety
-- [ ] Task ownership validation.
-- [ ] Permission checks at execution time.
-- [ ] Task execution limits.
-- [ ] Retry limits.
-- [ ] Duplicate execution prevention.
+- [x] Task ownership validation.
+- [x] Permission checks at execution time.
+- [x] Task execution limits.
+- [x] Retry limits.
+- [x] Duplicate execution prevention.
 - [ ] Cancellation support.
-- [ ] Audit trail.
-- [ ] User notification for failures.
-- [ ] Safe handling of external integrations.
+- [x] Audit trail.
+- [x] User notification for failures.
+- [x] Safe handling of external integrations.
 - [ ] Persetujuan pengguna untuk tindakan yang berdampak penting.
 
 ---
@@ -1175,7 +1175,7 @@ Contoh nama feature flags:
 - [ ] Tombol stop dan send yang sesuai status.
 - [ ] Tool selector.
 - [ ] Model selector.
-- [ ] Voice input.
+- [x] Voice input.
 
 ## 24.2 Chat Rendering
 - [ ] Message actions menu.
@@ -1216,7 +1216,7 @@ Contoh nama feature flags:
 - [x] Tombol `+` untuk upload file, gambar, dan memilih tools.
 - [ ] Input prompt.
 - [ ] Model selector di dekat input atau header.
-- [ ] Voice input.
+- [x] Voice input.
 - [ ] Send/Stop button.
 - [x] Indikator mode aktif seperti Temporary Chat, Web Search, atau Deep Research.
 
@@ -1259,13 +1259,13 @@ Berikut contoh susunan navigasi untuk AI Workspace.
 
 ## 26.1 Sidebar / Main Navigation
 - [ ] New Chat.
-- [ ] Search Chats.
-- [ ] Projects.
-- [ ] My Assistants.
-- [ ] Scheduled Tasks.
-- [ ] Image Library.
+- [x] Search Chats.
+- [x] Projects.
+- [x] My Assistants.
+- [x] Scheduled Tasks.
+- [x] Image Library.
 - [ ] Files & Documents.
-- [ ] Activity Center.
+- [x] Activity Center.
 
 ## 26.2 Chat History Navigation
 - [ ] Pinned Chats.
@@ -1274,7 +1274,7 @@ Berikut contoh susunan navigasi untuk AI Workspace.
 - [ ] Recently Deleted/Trash, bila tersedia.
 
 ## 26.3 Account Navigation
-- [ ] Memory.
+- [x] Memory.
 - [ ] Settings.
 - [ ] Subscription & Usage.
 - [ ] Help & Feedback.
@@ -1317,23 +1317,23 @@ Gunakan checklist berikut untuk melacak tahap implementasi. Urutan bisa disesuai
 - [x] Deep Research.
 - [x] Image Generation.
 - [x] Image Understanding.
-- [ ] Memory system.
-- [ ] Voice input dan output.
-- [ ] Data Analysis.
-- [ ] Canvas/document editor.
-- [ ] Custom AI Assistant.
+- [x] Memory system.
+- [x] Voice input dan output.
+- [x] Data Analysis.
+- [x] Canvas/document editor.
+- [x] Custom AI Assistant.
 
 ## Phase 3 — Productivity
 **Prioritas: menengah**
-- [ ] Scheduled Tasks.
-- [ ] Reminders dan Notifications.
-- [ ] Projects dan Workspace.
+- [x] Scheduled Tasks.
+- [x] Reminders dan Notifications.
+- [x] Projects dan Workspace.
 - [ ] File Library.
-- [ ] Sharing dan Export.
-- [ ] AI Agent.
-- [ ] Code Interpreter.
+- [x] Sharing dan Export.
+- [x] AI Agent.
+- [x] Code Interpreter.
 - [x] Image Library.
-- [ ] Activity Center.
+- [x] Activity Center.
 
 ## Phase 4 — Platform dan Ecosystem
 **Prioritas: lanjutan**

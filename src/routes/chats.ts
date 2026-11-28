@@ -47,8 +47,17 @@ import {
 import {
   createConversationShare,
   listConversationShares,
+  listMessageAttachments,
   revokeConversationShare,
+  setConversationProject,
+  setConversationTags,
+  updateConversationOrganization,
 } from '../db/repositories/conversations.ts';
+import { getUploadedFile } from '../db/repositories/knowledge.ts';
+import { readBlob } from '../services/files/blob-store.ts';
+import { buildZipArchive } from '../services/files/zip-write.ts';
+import { requireProjectWrite } from '../services/projects/access.ts';
+import { recordActivity } from '../services/activity.ts';
 import { hashPassword } from '../auth/password.ts';
 import { HttpError, badRequest, notFound } from '../middleware/errors.ts';
 import { rateLimit } from '../middleware/rate-limit.ts';
@@ -187,7 +196,9 @@ chatsRouter.get('/', (req, res, next) => {
 
     const sortRaw = queryString(req, 'sort');
     const sort: ThreadSort =
-      sortRaw === 'oldest' || sortRaw === 'alphabetical' ? sortRaw : 'newest';
+      sortRaw === 'oldest' || sortRaw === 'alphabetical' || sortRaw === 'updated'
+        ? sortRaw
+        : 'newest';
 
     const scopeRaw = queryString(req, 'scope');
     const scope: ThreadScope =
@@ -232,10 +243,11 @@ chatsRouter.post('/bulk', (req, res, next) => {
       action !== 'unarchive' &&
       action !== 'delete' &&
       action !== 'restore' &&
-      action !== 'permanent_delete'
+      action !== 'permanent_delete' &&
+      action !== 'export'
     ) {
       throw badRequest(
-        '"action" must be archive, unarchive, delete, restore or permanent_delete',
+        '"action" must be archive, unarchive, delete, restore, permanent_delete or export',
       );
     }
     if (!Array.isArray(ids) || ids.length === 0) {
@@ -249,6 +261,51 @@ chatsRouter.post('/bulk', (req, res, next) => {
       req.ownerId,
       ids.filter((id): id is string => typeof id === 'string'),
     );
+    if (owned.length === 0) throw notFound('No owned conversations matched');
+
+    // Bulk export (Section 15.2): one ZIP holding each conversation's full
+    // transcript as JSON, so the bundle stays re-importable.
+    if (action === 'export') {
+      const entries: Array<{ name: string; data: string }> = [];
+      let index = 0;
+      for (const id of owned) {
+        const thread = getThread(id, req.ownerId);
+        if (!thread) continue;
+        index += 1;
+        const branch = pathToLeaf(listThreadMessages(thread.id), thread.active_leaf_message_id);
+        const payload = {
+          format: 'chatbotai-transcript',
+          version: 1,
+          conversation: { id: thread.id, title: thread.title, created_at: thread.created_at },
+          messages: branch.map((message) => ({
+            id: message.id,
+            parent_message_id: message.parent_message_id,
+            role: message.role,
+            content: message.content,
+            created_at: message.created_at,
+          })),
+        };
+        const slug =
+          thread.title.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-+|-+$/g, '') || 'conversation';
+        entries.push({ name: `${index}-${slug}.json`, data: `${JSON.stringify(payload, null, 2)}\n` });
+      }
+      if (entries.length === 0) throw notFound('No owned conversations matched');
+      if (req.userId !== undefined) {
+        recordActivity({
+          userId: req.userId,
+          type: 'file_export',
+          title: `Bulk export of ${entries.length} conversations`,
+          status: 'completed',
+          entityType: 'conversation',
+          metadata: { count: entries.length },
+        });
+      }
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', 'attachment; filename="conversations-export.zip"');
+      res.setHeader('Cache-Control', 'private, no-store');
+      res.status(200).send(buildZipArchive(entries));
+      return;
+    }
 
     let changed = 0;
     for (const id of owned) {
@@ -361,11 +418,50 @@ chatsRouter.patch('/:id', (req, res, next) => {
       fields.expires_at = body['temporary'] ? temporaryExpiry() : null;
     }
 
-    if (Object.keys(fields).length === 0) {
-      throw badRequest('Provide at least one of title, pinned, archived or temporary');
+    // Organization tools (Section 15.2): tags, favourites, folders, projects.
+    let organized = false;
+    if (body['tags'] !== undefined) {
+      if (!Array.isArray(body['tags'])) throw badRequest('"tags" must be an array of strings');
+      const tags = body['tags']
+        .filter((value): value is string => typeof value === 'string')
+        .map((value) => value.trim())
+        .filter((value) => value !== '' && value.length <= 40)
+        .slice(0, 20);
+      setConversationTags(id, req.ownerId, tags);
+      organized = true;
+    }
+    if (body['favorite'] !== undefined) {
+      if (typeof body['favorite'] !== 'boolean') throw badRequest('"favorite" must be a boolean');
+      updateConversationOrganization(id, req.ownerId, { isFavorite: body['favorite'] });
+      organized = true;
+    }
+    if (body['folderId'] !== undefined) {
+      const folderId = body['folderId'];
+      if (folderId !== null && typeof folderId !== 'string') {
+        throw badRequest('"folderId" must be a string or null');
+      }
+      updateConversationOrganization(id, req.ownerId, { folderId: folderId ?? null });
+      organized = true;
+    }
+    if (body['projectId'] !== undefined) {
+      const userId = req.userId;
+      if (!userId) throw new HttpError(401, 'Sign in required', { code: 'auth_required' });
+      const projectId = body['projectId'];
+      if (projectId !== null && typeof projectId !== 'string') {
+        throw badRequest('"projectId" must be a string or null');
+      }
+      if (typeof projectId === 'string') requireProjectWrite(projectId, userId);
+      setConversationProject(id, req.ownerId, projectId ?? null);
+      organized = true;
     }
 
-    updateThread(id, req.ownerId, fields);
+    if (Object.keys(fields).length === 0 && !organized) {
+      throw badRequest(
+        'Provide at least one of title, pinned, archived, temporary, tags, favorite, folderId or projectId',
+      );
+    }
+
+    if (Object.keys(fields).length > 0) updateThread(id, req.ownerId, fields);
     res.json({ conversation: getThread(id, req.ownerId) });
   } catch (error) {
     next(error);
@@ -385,6 +481,13 @@ chatsRouter.delete('/:id', (req, res, next) => {
   }
 });
 
+/**
+ * Bulk actions (Section 15.2): delete, archive or export many owned chats.
+ *
+ * `filterOwnedThreadIds` runs first, so an id belonging to another account is
+ * silently dropped rather than acted on or reported — the same 404-shaped
+ * isolation the single-chat routes use.
+ */
 chatsRouter.post('/:id/restore', (req, res, next) => {
   try {
     const id = paramOf(req, 'id');
@@ -421,10 +524,71 @@ chatsRouter.get('/:id/export', (req, res, next) => {
     });
 
     const safeName = thread.title.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-+|-+$/g, '') || 'conversation';
+    if (req.userId !== undefined) {
+      recordActivity({
+        userId: req.userId,
+        type: 'file_export',
+        title: `Conversation exported as ${formatRaw}`,
+        status: 'completed',
+        entityType: 'conversation',
+        entityId: thread.id,
+        metadata: { format: formatRaw },
+      });
+    }
     res.setHeader('Content-Type', result.contentType);
     res.setHeader('Content-Disposition', `attachment; filename="${safeName}.${result.extension}"`);
     res.setHeader('Cache-Control', 'private, no-store');
     res.status(200).send(result.body);
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Attachment bundle (Section 16): every file attached to this branch, plus a
+ * manifest, as one ZIP. Files are read through the same blob store the library
+ * uses, and only the caller's own uploads are included.
+ */
+chatsRouter.get('/:id/attachments', (req, res, next) => {
+  try {
+    const thread = requireThread(req, paramOf(req, 'id'));
+    const messages = pathToLeaf(listThreadMessages(thread.id), thread.active_leaf_message_id);
+    const entries: Array<{ name: string; data: string | Uint8Array }> = [];
+    const manifest: Array<Record<string, unknown>> = [];
+    const seen = new Set<string>();
+
+    for (const message of messages) {
+      for (const attachment of listMessageAttachments(message.id)) {
+        const fileId = attachment.uploaded_file_id;
+        if (!fileId || seen.has(fileId)) continue;
+        const file = getUploadedFile(fileId, req.ownerId);
+        if (!file) continue;
+        const bytes = readBlob(file.storage_key);
+        if (bytes === null) continue;
+        seen.add(fileId);
+        entries.push({ name: `attachments/${file.original_filename}`, data: bytes });
+        manifest.push({
+          message_id: message.id,
+          file_id: file.id,
+          filename: file.original_filename,
+          mime_type: file.mime_type,
+          size_bytes: file.size_bytes,
+        });
+      }
+    }
+
+    if (entries.length === 0) throw notFound('This conversation has no downloadable attachments');
+
+    entries.push({
+      name: 'manifest.json',
+      data: `${JSON.stringify({ conversation: thread.title, files: manifest }, null, 2)}\n`,
+    });
+
+    const safeName = thread.title.replace(/[^a-z0-9-_]+/gi, '-').replace(/^-+|-+$/g, '') || 'conversation';
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}-attachments.zip"`);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.status(200).send(buildZipArchive(entries));
   } catch (error) {
     next(error);
   }

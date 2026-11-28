@@ -74,6 +74,18 @@ export function createImageRecord(input: CreateImageRecordInput): GeneratedImage
   return row;
 }
 
+/**
+ * One image by id, without an ownership filter.
+ *
+ * Only the share renderer uses this, after the share's creation already proved
+ * the caller owned the image. Every user-facing library read stays scoped.
+ */
+export function getImageById(id: string): GeneratedImageRecord | undefined {
+  return db
+    .prepare(`SELECT * FROM generated_images WHERE id = ?`)
+    .get(id) as unknown as GeneratedImageRecord | undefined;
+}
+
 export function getOwnedImage(id: string, userId: string): GeneratedImageRecord | undefined {
   return db
     .prepare(`SELECT * FROM generated_images WHERE id = ? AND user_id = ?`)

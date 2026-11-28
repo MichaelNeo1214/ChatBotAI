@@ -99,6 +99,69 @@
             const btnThemeToggle = document.getElementById('btnThemeToggle');
             const chatArea = document.getElementById('chatArea');
             const messagesWrapper = document.getElementById('messagesWrapper');
+
+            // ===== MEMORY SWITCHES (Section 8) =====
+            // Two separate switches, because they answer different questions:
+            //  - per conversation: should THIS thread read or save memory?
+            //  - per temporary session: an explicit opt-in, since a Temporary
+            //    Chat is isolated by default and the server enforces that.
+            function memoryConversationKey() {
+                return 'cbai.memory.' + (activeConversationId || 'new');
+            }
+
+            function conversationMemoryEnabled() {
+                try {
+                    return window.localStorage.getItem(memoryConversationKey()) !== '0';
+                } catch (e) {
+                    return true;
+                }
+            }
+
+            function setConversationMemory(enabled) {
+                try {
+                    window.localStorage.setItem(memoryConversationKey(), enabled ? '1' : '0');
+                } catch (e) { /* storage disabled */ }
+                const toggle = document.getElementById('convMemoryToggle');
+                if (toggle) {
+                    toggle.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+                    toggle.classList.toggle('off', !enabled);
+                }
+                // The server-side thread carries the switch too; a failure here
+                // is not fatal because the turn still sends memoryEnabled.
+                if (activeConversationId) {
+                    fetch(API_BASE + '/conversations/' + encodeURIComponent(activeConversationId), {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'same-origin',
+                        body: JSON.stringify({ memoryEnabled: enabled })
+                    }).catch(function() {});
+                }
+            }
+
+            /** Paints both memory switches from their current state. */
+            function syncMemoryToggles() {
+                const convToggle = document.getElementById('convMemoryToggle');
+                if (convToggle) {
+                    const enabled = conversationMemoryEnabled();
+                    convToggle.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+                    convToggle.classList.toggle('off', !enabled);
+                }
+                const tempToggle = document.getElementById('tempMemoryToggle');
+                if (tempToggle) {
+                    const temp = !!(window.ChatBotChats && typeof window.ChatBotChats.isTemporary === 'function'
+                        && window.ChatBotChats.isTemporary());
+                    tempToggle.hidden = !temp;
+                    tempToggle.setAttribute('aria-pressed', temporaryMemoryOptIn() ? 'true' : 'false');
+                }
+            }
+
+            function temporaryMemoryOptIn() {
+                try {
+                    return window.localStorage.getItem('cbai.tempMemory') === '1';
+                } catch (e) {
+                    return false;
+                }
+            }
             const welcomeScreen = document.getElementById('welcomeScreen');
             const typingIndicator = document.getElementById('typingIndicator');
             const chatHistoryNav = document.getElementById('chatHistory');
@@ -147,6 +210,7 @@
 
             function setActiveConversationId(id) {
                 activeConversationId = id || null;
+                if (typeof syncMemoryToggles === 'function') syncMemoryToggles();
                 // Tiling is per conversation, so the guard is cleared whenever
                 // the open thread changes. Without this only the first chat the
                 // user ever started would ever get a real title.
@@ -723,6 +787,14 @@
                     : {};
                 if (Object.keys(chatParams).length > 0) payload.parameters = chatParams;
 
+                // Memory (Section 8). Both flags are only sent when they change
+                // the default, so an ordinary turn is unchanged on the wire.
+                if (!conversationMemoryEnabled()) payload.memoryEnabled = false;
+                const chatsEngine = window.ChatBotChats;
+                const tempSession = !!(chatsEngine && typeof chatsEngine.isTemporary === 'function'
+                    && chatsEngine.isTemporary());
+                if (tempSession && temporaryMemoryOptIn()) payload.allowTemporaryMemory = true;
+
                 // A selected knowledge base answers through /api/knowledge/ask,
                 // which retrieves chunks and returns page-level citations.
                 const knowledge = window.ChatBotKnowledge;
@@ -791,6 +863,10 @@
                 let conversationId = null;
                 let content = '';
                 let streamError = null;
+                // Section 8 indicators: which memories shaped this answer, and
+                // which new candidates were detected while producing it.
+                let memoriesUsed = [];
+                let memoryCandidates = [];
 
                 const dispatch = function(event, data) {
                     if (data === '' || data === '[DONE]') return;
@@ -802,6 +878,7 @@
                     }
                     if (event === 'meta') {
                         if (parsed.conversationId) conversationId = parsed.conversationId;
+                        if (Array.isArray(parsed.memoriesUsed)) memoriesUsed = parsed.memoriesUsed;
                     } else if (event === 'delta') {
                         if (typeof parsed.text === 'string' && parsed.text !== '') {
                             content += parsed.text;
@@ -809,6 +886,8 @@
                         }
                     } else if (event === 'done') {
                         if (typeof parsed.content === 'string') content = parsed.content;
+                        if (Array.isArray(parsed.memoriesUsed)) memoriesUsed = parsed.memoriesUsed;
+                        if (Array.isArray(parsed.memoryCandidates)) memoryCandidates = parsed.memoryCandidates;
                     } else if (event === 'error') {
                         streamError = new Error(parsed.message || 'The assistant failed to finish this response.');
                     }
@@ -843,7 +922,12 @@
                     throw streamError;
                 }
                 if (content === '') throw new Error('The assistant returned an empty reply.');
-                return { conversationId: conversationId, content: content };
+                return {
+                    conversationId: conversationId,
+                    content: content,
+                    memoriesUsed: memoriesUsed,
+                    memoryCandidates: memoryCandidates
+                };
             }
 
             // ===== BACKEND (optional account service) =====
@@ -1505,7 +1589,81 @@
                 }
             }
 
+            // ===== WORKSPACE SECTIONS (Sections 8, 12, 26) =====
+            // Memory, Image Library and Canvas are reachable from the sidebar;
+            // the two client modules install their own drawer/editor bindings.
+            function initWorkspaceSections() {
+                const openMemory = document.getElementById('wsMemory');
+                if (openMemory) openMemory.addEventListener('click', function() {
+                    if (window.ChatBotMemory) window.ChatBotMemory.openDrawer();
+                    closeSidebar();
+                });
+
+                const openImages = document.getElementById('wsImageLibrary');
+                if (openImages) openImages.addEventListener('click', function() {
+                    if (window.ChatBotImages) window.ChatBotImages.openLibrary();
+                    closeSidebar();
+                });
+
+                const openCanvas = document.getElementById('wsCanvas');
+                if (openCanvas) openCanvas.addEventListener('click', function() {
+                    if (window.ChatBotCanvas) window.ChatBotCanvas.open();
+                    closeSidebar();
+                });
+
+                const newCanvas = document.getElementById('btnNewCanvas');
+                if (newCanvas) newCanvas.addEventListener('click', function() {
+                    if (window.ChatBotCanvas) window.ChatBotCanvas.newDocument();
+                    const dropdown = document.getElementById('plusDropdown');
+                    if (dropdown) dropdown.hidden = true;
+                });
+
+                // Per-conversation memory switch, reflected on the composer.
+                const convToggle = document.getElementById('convMemoryToggle');
+                if (convToggle) {
+                    convToggle.addEventListener('click', function() {
+                        setConversationMemory(!conversationMemoryEnabled());
+                        syncMemoryToggles();
+                    });
+                }
+
+                const tempToggle = document.getElementById('tempMemoryToggle');
+                if (tempToggle) {
+                    tempToggle.addEventListener('click', function() {
+                        const next = !temporaryMemoryOptIn();
+                        try { window.localStorage.setItem('cbai.tempMemory', next ? '1' : '0'); } catch (e) { /* ignore */ }
+                        syncMemoryToggles();
+                    });
+                }
+
+                syncMemoryToggles();
+                // A Temporary Chat can be switched on or off at any time, so the
+                // two switches are re-read whenever the composer is focused.
+                if (chatInput) chatInput.addEventListener('focus', syncMemoryToggles);
+
+                // Code-block "Open in Canvas" uses one delegated listener, since
+                // blocks are created by the Markdown renderer after load.
+                if (messagesWrapper) {
+                    messagesWrapper.addEventListener('click', function(event) {
+                        const trigger = event.target.closest && event.target.closest('[data-code-canvas]');
+                        if (!trigger || !window.ChatBotCanvas) return;
+                        const block = trigger.closest('.code-block');
+                        const code = block ? block.querySelector('code') : null;
+                        if (!code) return;
+                        window.ChatBotCanvas.openFromText(code.textContent || '', {
+                            mode: 'code',
+                            language: trigger.getAttribute('data-code-lang') || 'text',
+                            title: 'Code snippet'
+                        });
+                    });
+                }
+
+                if (window.ChatBotMemory) window.ChatBotMemory.attach();
+                if (window.ChatBotCanvas) window.ChatBotCanvas.attach();
+            }
+
             initSidebar();
+            initWorkspaceSections();
 
             let lastBreakpoint = getBreakpoint();
             window.addEventListener('resize', function() {
@@ -2893,6 +3051,11 @@ return restored > 0;
                     if (window.ChatBotKnowledge && bubble && turn.citations) {
                         window.ChatBotKnowledge.renderCitations(bubble.element, turn.citations);
                     }
+                    // "Used memory" badge with clickable details, plus a review
+                    // link when this turn produced pending candidates.
+                    if (bubble && typeof bubble.setMemories === 'function') {
+                        bubble.setMemories(turn.memoriesUsed, turn.memoryCandidates);
+                    }
                 } catch (error) {
                     typer.finish();
                     if (error && error.name === 'AbortError') {
@@ -3471,9 +3634,16 @@ return restored > 0;
                     + ' data-tts-text="' + escapeHtmlAttr(text) + '" aria-pressed="false" aria-label="Read aloud">'
                     + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg> Read aloud</button>';
 
+                // Long replies and anything with a code fence can be opened in
+                // the split-screen editor without copy-pasting (Section 12).
+                const canvasAction = (role === 'assistant' && (String(text || '').length > 400 || /```/.test(String(text || ''))))
+                    ? '<button class="btn-msg-action" type="button" data-action="canvas" aria-label="Open in Canvas">'
+                        + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><path d="M3 9h18M9 21V9"/></svg> Canvas</button>'
+                    : '';
+
                 const actions = role === 'user'
                     ? copyAction + editAction
-                    : copyAction + speakAction + regenerateAction + likeAction + dislikeAction;
+                    : copyAction + speakAction + canvasAction + regenerateAction + likeAction + dislikeAction;
 
                 // Format waktu pesan (HH:mm) untuk ditampilkan di setiap bubble
                 var msgTime = '';
@@ -3546,6 +3716,16 @@ return restored > 0;
                     if (likeBtn) likeBtn.classList.remove('active');
                 });
 
+                // Open in Canvas hands the reply to the document editor.
+                const canvasBtn = msg.querySelector('[data-action="canvas"]');
+                if (canvasBtn) canvasBtn.addEventListener('click', function() {
+                    if (!window.ChatBotCanvas) return;
+                    window.ChatBotCanvas.openFromText(currentText, {
+                        title: 'Reply from ' + new Date().toLocaleDateString(),
+                        mode: /```/.test(currentText) ? 'markdown' : 'markdown'
+                    });
+                });
+
                 // Regenerate replays the last user turn (assistant messages only).
                 const regenBtn = msg.querySelector('[data-action="regenerate"]');
                 if (regenBtn) regenBtn.addEventListener('click', function() { regenerate(); });
@@ -3593,6 +3773,35 @@ return restored > 0;
                     },
                     getText: function() {
                         return currentText;
+                    },
+                    /** Renders the "Used memory" badge and any pending candidates. */
+                    setMemories: function(memories, candidates) {
+                        if (!window.ChatBotMemory) return;
+                        const body = msg.querySelector('.message-body');
+                        if (!body) return;
+                        const used = Array.isArray(memories) ? memories : [];
+                        const pending = Array.isArray(candidates) ? candidates : [];
+                        if (used.length === 0 && pending.length === 0) return;
+
+                        const holder = document.createElement('div');
+                        holder.className = 'memory-badge-holder';
+                        holder.innerHTML = window.ChatBotMemory.badgeHtml(used);
+                        if (pending.length > 0) {
+                            const review = document.createElement('button');
+                            review.type = 'button';
+                            review.className = 'memory-badge';
+                            review.setAttribute('aria-label', 'Review suggested memories');
+                            review.innerHTML = '<i class="fa-solid fa-brain" aria-hidden="true"></i>'
+                                + ' Memory updated (' + pending.length + ')';
+                            review.addEventListener('click', function() {
+                                window.ChatBotMemory.openDrawer();
+                            });
+                            holder.appendChild(review);
+                        }
+                        body.insertBefore(holder, msg.querySelector('.message-actions'));
+                        window.ChatBotMemory.attachBadge(holder, used);
+                        msg.__memories = used;
+                        msg.__memoryCandidates = pending;
                     }
                 };
             }
@@ -3723,6 +3932,8 @@ return restored > 0;
                 return '<div class="code-block">'
                     + '<div class="code-block-header">'
                     + '<span class="code-lang">' + label + '</span>'
+                    + '<button class="btn-code-canvas" type="button" data-code-canvas'
+                    + ' data-code-lang="' + langClass + '" aria-label="Open code in Canvas">Canvas</button>'
                     + '<button class="btn-code-copy" type="button" data-code-copy aria-label="Copy code">'
                     + CODE_COPY_ICON + '<span>Copy</span>'
                     + '</button>'
@@ -3803,6 +4014,11 @@ return restored > 0;
                     || /^\s*[-*+]\s+/.test(line)
                     || /^\s*\d+[.)]\s+/.test(line);
             }
+
+            // The Canvas preview needs the same Markdown pipeline the chat uses
+            // (sanitizer, tables, code highlighting), so it is published here
+            // rather than reimplemented in js/canvas.js.
+            window.ChatBotMarkdown = { render: formatText };
 
             function formatText(text) {
                 if (text == null) return '';
@@ -5540,6 +5756,38 @@ function applyTheme() {
             }
         }
         })();
+
+        /**
+         * Public hooks for js/voice.js (Section 11).
+         *
+         * The voice module owns the microphone, the speech engine and the
+         * overlays, but it must not re-implement sending a message or opening a
+         * thread. These four functions are the seam: the module can hand a
+         * transcript to the real composer and put an audio-tool result into the
+         * real conversation without knowing how either works.
+         */
+        window.ChatBotChat = window.ChatBotChat || {};
+        window.ChatBotChat.activeConversationId = function () { return activeConversationId; };
+        window.ChatBotChat.sendText = function (text) {
+            if (typeof text !== 'string' || text.trim() === '') return false;
+            chatInput.value = text;
+            chatInput.dispatchEvent(new Event('input', { bubbles: true }));
+            sendMessage(text);
+            return true;
+        };
+        window.ChatBotChat.loadConversation = function (id) {
+            if (!id) return Promise.resolve();
+            return loadConversation(id);
+        };
+        window.ChatBotChat.appendVoiceResult = function (text) {
+            if (typeof text !== 'string' || text.trim() === '') return false;
+            welcomeScreen.style.display = 'none';
+            messagesWrapper.classList.add('visible');
+            chatStarted = true;
+            addMessage('assistant', text);
+            scrollToBottom(true);
+            return true;
+        };
 
 
         const select = document.getElementById("languageSelect");

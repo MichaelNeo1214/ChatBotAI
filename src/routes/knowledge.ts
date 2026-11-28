@@ -43,6 +43,7 @@ import {
 import { badRequest, notFound } from '../middleware/errors.ts';
 import { requireAuth } from '../middleware/owner.ts';
 import { rateLimit } from '../middleware/rate-limit.ts';
+import { recordActivity } from '../services/activity.ts';
 import { resolveInferenceTarget } from '../services/gateway.ts';
 import {
   attachFileToBase,
@@ -216,6 +217,31 @@ knowledgeRouter.post('/files', uploadLimiter, async (req, res, next) => {
       ...(body['expiresInHours'] !== undefined ? { expiresInHours: body['expiresInHours'] } : {}),
     });
 
+    // Activity Center (Section 19.2): an upload and, when it was indexed, the
+    // document analysis. Both are best-effort side effects.
+    recordActivity({
+      userId: userIdOf(req),
+      type: 'file_upload',
+      title: `File uploaded: ${outcome.file.original_filename}`,
+      status: 'completed',
+      entityType: 'file',
+      entityId: outcome.file.id,
+      actionUrl: '/knowledge',
+      metadata: { mime_type: outcome.file.mime_type, size_bytes: outcome.file.size_bytes },
+    });
+    if (outcome.document !== null) {
+      recordActivity({
+        userId: userIdOf(req),
+        type: 'document_analysis',
+        title: `Document indexed: ${outcome.file.original_filename}`,
+        status: 'completed',
+        entityType: 'file',
+        entityId: outcome.file.id,
+        actionUrl: '/knowledge',
+        metadata: { chunk_count: outcome.chunkCount, page_count: outcome.pageCount },
+      });
+    }
+
     res.status(201).json({
       file: publicFile(outcome.file),
       document: outcome.document === null ? null : publicDocument(outcome.document, userIdOf(req)),
@@ -273,6 +299,16 @@ knowledgeRouter.get('/files/:id/preview', (req, res, next) => {
 knowledgeRouter.post('/files/:id/reprocess', uploadLimiter, async (req, res, next) => {
   try {
     const outcome = await reprocessFile({ userId: userIdOf(req), fileId: paramOf(req, 'id') });
+    recordActivity({
+      userId: userIdOf(req),
+      type: 'document_analysis',
+      title: 'Document reprocessed',
+      status: 'completed',
+      entityType: 'file',
+      entityId: paramOf(req, 'id'),
+      actionUrl: '/knowledge',
+      metadata: { chunk_count: outcome.chunkCount },
+    });
     res.json({ chunk_count: outcome.chunkCount, documents: outcome.documents, notes: outcome.notes });
   } catch (error) {
     next(error);

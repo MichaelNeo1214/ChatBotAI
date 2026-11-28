@@ -59,6 +59,18 @@ export interface UserSettingsRow {
   chat_history_enabled: number;
   memory_enabled: number;
   temporary_chat_memory_read: number;
+  /** Personalization (Section 8). */
+  preferred_language: string;
+  response_length: 'short' | 'balanced' | 'detailed';
+  response_style: 'balanced' | 'concise' | 'explanatory' | 'creative';
+  tone: 'neutral' | 'formal' | 'casual';
+  coding_language: string;
+  formatting: 'markdown' | 'plain' | 'bullets';
+  custom_instructions?: string;
+  profile_display_name?: string;
+  profile_occupation?: string;
+  profile_location?: string;
+  profile_about?: string;
   created_at: string;
   updated_at: string;
 }
@@ -231,6 +243,12 @@ export function upsertUserSettings(userId: string, settings: Partial<UserSetting
     chat_history_enabled: 1,
     memory_enabled: 1,
     temporary_chat_memory_read: 0,
+    preferred_language: 'en',
+    response_length: 'balanced',
+    response_style: 'balanced',
+    tone: 'neutral',
+    coding_language: 'auto',
+    formatting: 'markdown',
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
     ...settings,

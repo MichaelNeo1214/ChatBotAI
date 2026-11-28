@@ -72,6 +72,26 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
                 <span>Image Library</span>
             </button>
+            <button class="workspace-item" id="wsProjects" type="button" aria-label="Projects">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>
+                <span>Projects</span>
+            </button>
+            <button class="workspace-item" id="wsAssistants" type="button" aria-label="My assistants">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg>
+                <span>My Assistants</span>
+            </button>
+            <button class="workspace-item" id="wsTasks" type="button" aria-label="Scheduled tasks">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                <span>Scheduled Tasks</span>
+            </button>
+            <button class="workspace-item" id="wsActivity" type="button" aria-label="Activity center">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                <span>Activity</span>
+            </button>
+            <button class="workspace-item" id="wsCanvas" type="button" aria-label="Canvas documents">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                <span>Canvas</span>
+            </button>
         </nav>
 
         <div class="sidebar-footer">
@@ -132,6 +152,10 @@
         <div class="topbar">
             <div class="topbar-spacer"></div>
             <div class="topbar-right">
+                <button class="btn-icon notification-bell" id="btnNotifications" aria-label="Notifications" title="Notifications" aria-haspopup="dialog">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                    <span class="notification-badge" id="notificationBadge" hidden>0</span>
+                </button>
                 <button class="btn-icon" id="btnTempChat" aria-pressed="false" aria-label="Temporary chat" title="Temporary chat — not kept in history">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path d="m3 3 18 18"/></svg>
                 </button>
@@ -148,6 +172,9 @@
                         <button class="export-option" type="button" role="menuitem" data-export="txt">Plain text<span class="export-hint">.txt</span></button>
                         <button class="export-option" type="button" role="menuitem" data-export="html">HTML<span class="export-hint">.html</span></button>
                         <button class="export-option" type="button" role="menuitem" data-export="pdf">PDF<span class="export-hint">.pdf</span></button>
+                        <button class="export-option" type="button" role="menuitem" data-export="docx">DOCX<span class="export-hint">.docx</span></button>
+                        <button class="export-option" type="button" role="menuitem" data-export="csv">CSV<span class="export-hint">.csv</span></button>
+                        <button class="export-option" type="button" role="menuitem" data-export="attachments">Attachments<span class="export-hint">.zip</span></button>
                     </div>
                 </div>
                 <button class="btn-icon" id="btnThemeToggle" aria-label="Toggle theme" title="Toggle dark / light mode">
@@ -186,10 +213,46 @@
                     </div>
                 </div>
 
+                <!-- Assistant banner (Section 9.1): shown when a custom assistant governs the thread -->
+                <div class="assistant-banner" id="assistantBanner" hidden>
+                    <div class="assistant-banner-main">
+                        <strong id="assistantBannerName">Assistant</strong>
+                        <span id="assistantBannerText"></span>
+                    </div>
+                    <div class="assistant-banner-starters" id="assistantBannerStarters"></div>
+                    <button class="btn-close-settings" id="assistantBannerClose" type="button" aria-label="Close assistant banner">
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
+                </div>
+
                 <!-- Messages -->
                 <div class="messages-wrapper" id="messagesWrapper">
                     <!-- Messages inserted here by JS -->
                 </div>
+
+                <!-- Agent progress and human approval (Section 9.4) -->
+                <section class="agent-card" id="agentPanel" aria-live="polite" hidden>
+                    <header class="agent-head">
+                        <strong id="agentTitle">Agent run</strong>
+                        <span class="task-badge" id="agentStatus">planning</span>
+                        <button class="btn-link" id="agentLogsToggle" type="button">Execution log</button>
+                        <button class="btn-link danger" id="agentStop" type="button">Stop</button>
+                        <button class="btn-close-settings" id="agentClose" type="button" aria-label="Close agent panel">
+                            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                        </button>
+                    </header>
+                    <ol class="agent-plan" id="agentPlan"></ol>
+                    <div class="agent-approval" id="agentApproval" hidden>
+                        <p id="agentApprovalText">This step needs your approval.</p>
+                        <div class="task-form-row">
+                            <button class="btn primary" id="agentApprove" type="button">Approve</button>
+                            <button class="btn" id="agentReject" type="button">Reject</button>
+                        </div>
+                    </div>
+                    <div class="agent-log" id="agentLog" hidden>
+                        <pre id="agentLogBody"></pre>
+                    </div>
+                </section>
 
                 <!-- Typing Indicator -->
                 <div class="typing-indicator" id="typingIndicator">
@@ -290,9 +353,41 @@
                 </div>
             </div>
 
+            <!-- Active tool chips (Section 14.2) -->
+            <div class="tool-chips" id="toolActiveChips" hidden aria-live="polite"></div>
+
+            <!-- Tool execution card: progress, safe input/output, retry, cancel -->
+            <div class="tool-run-card" id="toolRunCard" hidden aria-live="polite">
+                <header class="tool-run-head">
+                    <strong id="toolRunTitle">Tool</strong>
+                    <span class="task-badge" id="toolRunStatus">running</span>
+                    <button class="btn-link" id="toolRunCancel" type="button">Stop</button>
+                    <button class="btn-link" id="toolRunRetry" type="button" hidden>Retry</button>
+                    <button class="btn-close-settings" id="toolRunClose" type="button" aria-label="Close tool card">
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
+                </header>
+                <div class="tool-run-progress" id="toolRunProgress"></div>
+                <details><summary>Input</summary><pre id="toolRunInput"></pre></details>
+                <details><summary>Output</summary><pre id="toolRunOutput"></pre></details>
+                <div class="tool-run-artifacts" id="toolRunArtifacts"></div>
+            </div>
+
             <div class="input-wrapper">
     <div class="input-box">
         <div class="file-preview-area" id="filePreviewArea" hidden></div>
+        <div class="voice-preview" id="voicePreviewBar" hidden>
+            <span class="voice-preview-status" id="voicePreviewStatus" role="status" aria-live="polite">Listening…</span>
+            <input class="voice-preview-input" id="voiceTranscriptInput" type="text"
+                aria-label="Edit the transcript before sending" placeholder="Your speech appears here">
+            <button class="btn primary voice-preview-send" id="voicePreviewSend" type="button">Send</button>
+            <button class="voice-preview-cancel" id="voicePreviewCancel" type="button" aria-label="Cancel voice input">×</button>
+        </div>
+        <div class="voice-attachment" id="voiceAttachment" hidden>
+            <audio id="voiceAttachmentAudio" controls preload="metadata"></audio>
+            <span class="voice-attachment-name" id="voiceAttachmentName">Recording</span>
+            <button class="voice-preview-cancel" id="voiceAttachmentRemove" type="button" aria-label="Remove audio attachment">×</button>
+        </div>
         <div class="doc-indicator" id="docIndicator" hidden>
             <span class="doc-indicator-emoji" aria-hidden="true">📄</span>
             <span class="doc-indicator-name" id="docIndicatorName"></span>
@@ -310,6 +405,35 @@
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
                 </button>
                 <input type="file" id="imageInput" accept="image/*,.txt,.md,.csv,text/plain,text/markdown,text/csv" hidden multiple>
+                <button class="btn-tool btn-memory-toggle" id="convMemoryToggle" type="button"
+                    aria-pressed="true" aria-label="Use memory in this chat"
+                    title="Use memory in this chat">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a4 4 0 0 0-4 4v1a4 4 0 0 0 0 8v1a4 4 0 0 0 8 0v-1a4 4 0 0 0 0-8V7a4 4 0 0 0-4-4Z"/><path d="M12 3v18"/></svg>
+                </button>
+                <button class="btn-tool btn-memory-toggle" id="tempMemoryToggle" type="button" hidden
+                    aria-pressed="false" aria-label="Use personal memory in this temporary chat"
+                    title="Use personal memory in this temporary chat">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg>
+                </button>
+                <button class="btn-tool btn-mic" id="btnMic" type="button" aria-pressed="false"
+                    aria-label="Start voice input" title="Voice input">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                </button>
+                <div class="tool-palette-wrap">
+                    <button class="btn-tool" id="btnTools" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Chat tools" title="Chat tools">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0 5 5L21 21H3l1.3-9.7a4 4 0 0 0 5-5Z"/><circle cx="12" cy="12" r="1"/></svg>
+                    </button>
+                    <div class="tool-palette" id="toolsMenu" role="menu" aria-label="Chat tools" hidden>
+                        <div class="tool-palette-head">
+                            <input type="search" id="toolSearch" class="memory-search" placeholder="Search tools" aria-label="Search tools" autocomplete="off">
+                        </div>
+                        <div class="tool-palette-list" id="toolsMenuList"></div>
+                        <div class="tool-history">
+                            <span class="palette-label">Recent tool runs</span>
+                            <ul id="toolHistory" class="tool-history-list"></ul>
+                        </div>
+                    </div>
+                </div>
                 <div class="tool-plus-wrap">
                     <button class="btn-tool btn-plus" id="btnPlus" aria-label="More options">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -325,6 +449,16 @@
                         <button class="plus-option" aria-label="Voice input" id="btnVoiceInput">
                             <span class="plus-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg></span>
                             <span class="plus-name" data-i18n="voiceMessage">Voice message</span>
+                        </button>
+
+                        <button class="plus-option" aria-label="Voice and audio tools" id="btnVoiceTools">
+                            <span class="plus-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="3"/><path d="M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></span>
+                            <span class="plus-name">Voice &amp; audio tools</span>
+                        </button>
+
+                        <button class="plus-option" aria-label="Start live voice mode" id="btnLiveVoice">
+                            <span class="plus-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h.01M12 10h.01M16 10h.01"/></svg></span>
+                            <span class="plus-name">Live voice mode</span>
                         </button>
 
                         <button class="plus-option" aria-label="Files and knowledge base" id="btnKnowledge">
@@ -345,6 +479,11 @@
                         <button class="plus-option" aria-label="Edit an image" id="btnEditImage">
                             <span class="plus-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></span>
                             <span class="plus-name">Edit image…</span>
+                        </button>
+
+                        <button class="plus-option" aria-label="Open the canvas editor" id="btnNewCanvas">
+                            <span class="plus-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><path d="M3 9h18M9 21V9"/></svg></span>
+                            <span class="plus-name">New canvas</span>
                         </button>
 
                         <div class="plus-option-wrapper">
@@ -480,6 +619,33 @@
                     <span class="setting-label">Password (when protected)</span>
                     <input type="password" class="settings-textarea share-password" id="sharePassword" placeholder="At least 4 characters" autocomplete="off">
                 </div>
+                <div class="setting-row">
+                    <span class="setting-label">Link expires</span>
+                    <div class="select-wrapper">
+                        <select class="custom-select" id="shareExpiry">
+                            <option value="">Never</option>
+                            <option value="1">In 1 hour</option>
+                            <option value="24">In 24 hours</option>
+                            <option value="168">In 7 days</option>
+                            <option value="720">In 30 days</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">Hide personal info</span>
+                    <label class="switch" title="Mask emails, phones, API keys and IP addresses">
+                        <input type="checkbox" id="shareRedactPii" checked aria-label="Redact personal information">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-label">Only selected messages</span>
+                    <label class="switch" title="Share only the messages you selected in the transcript">
+                        <input type="checkbox" id="shareSelectedOnly" aria-label="Share only selected messages">
+                        <span class="slider"></span>
+                    </label>
+                </div>
+                <div class="share-message-picker" id="shareMessagePicker" hidden></div>
                 <div class="share-dialog-actions">
                     <button class="btn primary" id="shareCreate" type="button">Create link</button>
                 </div>
@@ -489,6 +655,11 @@
                     <input type="text" class="share-link-input" id="shareLink" readonly aria-label="Share link">
                     <button class="btn" id="shareCopy" type="button">Copy link</button>
                 </div>
+            </div>
+            <div class="share-links">
+                <h3 class="share-links-title">Active links</h3>
+                <ul class="share-links-list" id="shareLinks"></ul>
+                <p class="share-links-empty" id="shareLinksEmpty" hidden>No active links.</p>
             </div>
             <div class="share-status" id="shareStatus" role="status" aria-live="polite"></div>
         </div>
@@ -793,6 +964,174 @@
         </div>
     </div>
 
+    <!-- ================================================================== -->
+    <!-- Memory drawer (Section 8)                                         -->
+    <!-- ================================================================== -->
+    <aside class="memory-drawer" id="memoryDrawer" role="dialog" aria-modal="true"
+        aria-labelledby="memoryDrawerTitle" hidden>
+        <header class="memory-head">
+            <h2 id="memoryDrawerTitle">Memory</h2>
+            <button class="btn-close-settings" id="memoryClose" type="button" aria-label="Close memory drawer">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </header>
+
+        <div class="memory-toolbar">
+            <label class="switch" title="Turn memory off for every conversation">
+                <input type="checkbox" id="memoryEnabled" aria-label="Enable memory">
+                <span class="slider"></span>
+            </label>
+            <span class="memory-toolbar-label">Memory enabled</span>
+            <button class="btn-link" id="memoryClearAll" type="button">Clear all</button>
+        </div>
+
+        <div class="memory-tabs" role="tablist" aria-label="Memory status">
+            <button class="memory-tab active" id="memoryTabApproved" type="button" role="tab"
+                aria-selected="true" data-memory-status="approved">Saved</button>
+            <button class="memory-tab" id="memoryTabPending" type="button" role="tab"
+                aria-selected="false" data-memory-status="pending">Pending
+                <span class="memory-count" id="memoryPendingCount">0</span></button>
+            <button class="memory-tab" id="memoryTabConflicts" type="button" role="tab"
+                aria-selected="false" data-memory-status="conflicts">Conflicts
+                <span class="memory-count" id="memoryConflictCount">0</span></button>
+        </div>
+
+        <div class="memory-filters">
+            <input type="search" id="memorySearch" class="memory-search"
+                placeholder="Search memories" aria-label="Search memories" autocomplete="off">
+            <div class="memory-categories" id="memoryCategoryFilters" role="group" aria-label="Memory categories">
+                <button class="memory-chip active" type="button" data-memory-category="">All</button>
+                <button class="memory-chip" type="button" data-memory-category="preferences">Preferences</button>
+                <button class="memory-chip" type="button" data-memory-category="projects">Projects</button>
+                <button class="memory-chip" type="button" data-memory-category="learning">Learning</button>
+                <button class="memory-chip" type="button" data-memory-category="work">Work</button>
+                <button class="memory-chip" type="button" data-memory-category="instructions">Instructions</button>
+                <button class="memory-chip" type="button" data-memory-category="general">General</button>
+            </div>
+        </div>
+
+        <ul class="memory-list" id="memoryList" aria-live="polite"></ul>
+        <div class="memory-empty" id="memoryEmpty" hidden>Nothing saved yet. Approved memories shape future answers.</div>
+
+        <form class="memory-form" id="memoryForm">
+            <label class="memory-form-label" for="memoryInput">Add a memory</label>
+            <textarea id="memoryInput" class="memory-input" rows="2" maxlength="500"
+                placeholder="e.g. I prefer short answers in Indonesian" aria-label="New memory"></textarea>
+            <div class="memory-form-row">
+                <select id="memoryCategory" class="memory-select" aria-label="Memory category">
+                    <option value="preferences">Preferences</option>
+                    <option value="projects">Projects</option>
+                    <option value="learning">Learning</option>
+                    <option value="work">Work</option>
+                    <option value="instructions">Instructions</option>
+                    <option value="general">General</option>
+                </select>
+                <input type="date" id="memoryExpiresAt" class="memory-select"
+                    aria-label="Expiry date (optional)">
+                <button class="btn primary" type="submit">Save</button>
+            </div>
+            <p class="memory-note" id="memoryNote" role="status" aria-live="polite"></p>
+        </form>
+    </aside>
+
+    <!-- ================================================================== -->
+    <!-- Canvas workspace (Section 12) — chat left, editor right             -->
+    <!-- ================================================================== -->
+    <section class="canvas-workspace" id="canvasWorkspace" hidden
+        role="region" aria-label="Canvas document editor">
+        <header class="cw-header">
+            <button class="cw-icon-btn" id="canvasClose" type="button" aria-label="Close canvas">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+            <input class="cw-title" id="canvasTitle" type="text" maxlength="120"
+                aria-label="Document title" placeholder="Untitled document">
+            <select class="cw-select" id="canvasDocPicker" aria-label="Saved canvases">
+                <option value="">Recent…</option>
+            </select>
+            <select class="cw-select" id="canvasMode" aria-label="Editor mode">
+                <option value="richtext">Rich text</option>
+                <option value="markdown" selected>Markdown</option>
+                <option value="code">Code</option>
+            </select>
+            <select class="cw-select" id="canvasLanguage" aria-label="Code language">
+                <option value="text">text</option>
+                <option value="javascript">javascript</option>
+                <option value="typescript">typescript</option>
+                <option value="python">python</option>
+                <option value="html">html</option>
+                <option value="css">css</option>
+                <option value="json">json</option>
+                <option value="sql">sql</option>
+                <option value="bash">bash</option>
+            </select>
+            <div class="cw-actions" role="toolbar" aria-label="Document actions">
+                <button class="cw-btn" id="canvasUndo" type="button" aria-label="Undo" title="Undo">Undo</button>
+                <button class="cw-btn" id="canvasRedo" type="button" aria-label="Redo" title="Redo">Redo</button>
+                <button class="cw-btn" id="canvasCopy" type="button" aria-label="Copy document">Copy</button>
+                <button class="cw-btn" id="canvasSave" type="button" aria-label="Save document">Save</button>
+                <button class="cw-btn" id="canvasVersionsToggle" type="button" aria-expanded="false"
+                    aria-controls="canvasVersions" aria-label="Toggle version history">History</button>
+                <button class="cw-btn" id="canvasExportMd" type="button" aria-label="Download as Markdown">MD</button>
+                <button class="cw-btn" id="canvasExportDocx" type="button" aria-label="Download as DOCX">DOCX</button>
+                <button class="cw-btn" id="canvasExportPdf" type="button" aria-label="Download as PDF">PDF</button>
+                <button class="cw-btn" id="canvasNewDoc" type="button" aria-label="New canvas document">New</button>
+            </div>
+            <span class="cw-status" id="canvasStatus" role="status" aria-live="polite"></span>
+        </header>
+
+        <div class="cw-body">
+            <div class="cw-editor-pane">
+                <div class="cw-doc-actions" id="canvasDocActions" role="toolbar" aria-label="AI document actions">
+                    <button class="cw-chip" type="button" data-canvas-doc-action="outline">Outline</button>
+                    <button class="cw-chip" type="button" data-canvas-doc-action="title">Title</button>
+                    <button class="cw-chip" type="button" data-canvas-doc-action="summary">Summary</button>
+                    <span class="cw-hint">Select text for inline actions</span>
+                </div>
+
+                <div class="cw-selection-toolbar" id="canvasSelectionToolbar" role="toolbar"
+                    aria-label="AI actions for the selection" hidden>
+                    <button class="cw-chip" type="button" data-canvas-action="rewrite">Rewrite</button>
+                    <button class="cw-chip" type="button" data-canvas-action="expand">Expand</button>
+                    <button class="cw-chip" type="button" data-canvas-action="shorten">Shorten</button>
+                    <button class="cw-chip" type="button" data-canvas-action="fix_grammar">Fix grammar</button>
+                    <button class="cw-chip" type="button" data-canvas-action="improve_clarity">Improve clarity</button>
+                    <button class="cw-chip" type="button" data-canvas-action="change_tone">Change tone</button>
+                    <select class="cw-select cw-tone" id="canvasTone" aria-label="Tone for change tone">
+                        <option value="formal">formal</option>
+                        <option value="neutral" selected>neutral</option>
+                        <option value="casual">casual</option>
+                    </select>
+                </div>
+
+                <textarea class="cw-editor" id="canvasEditor" aria-label="Document content"
+                    spellcheck="true" placeholder="Start writing…"></textarea>
+                <div class="cw-rich" id="canvasRichEditor" contenteditable="true" role="textbox"
+                    aria-multiline="true" aria-label="Rich text editor" hidden></div>
+                <div class="cw-preview" id="canvasPreview" aria-label="Markdown preview" hidden></div>
+            </div>
+
+            <aside class="cw-versions" id="canvasVersions" hidden aria-label="Version history">
+                <div class="cw-versions-head">
+                    <h3>Version history</h3>
+                    <button class="cw-icon-btn" id="canvasVersionsClose" type="button"
+                        aria-label="Close version history">
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <ul class="cw-version-list" id="canvasVersionList"></ul>
+                <div class="cw-diff-controls">
+                    <select class="cw-select" id="canvasDiffCompare" aria-label="Version to compare against"></select>
+                    <select class="cw-select" id="canvasDiffMode" aria-label="Diff view">
+                        <option value="inline">Inline</option>
+                        <option value="side">Side by side</option>
+                    </select>
+                    <button class="cw-btn" id="canvasDiffRun" type="button">Compare</button>
+                </div>
+                <div class="cw-diff" id="canvasDiff" aria-live="polite"></div>
+            </aside>
+        </div>
+    </section>
+
     <!-- Settings Modal Overlay -->
     <div class="settings-modal-overlay" id="settingsModalOverlay">
         <div class="settings-modal" id="settingsModal">
@@ -913,22 +1252,134 @@
       </div>
     </div>
 
-    <!-- PERSONALIZATION -->
+    <!-- PERSONALIZATION (Section 8) -->
     <div class="settings-panel" data-panel="personalization">
       <h2>Personalization</h2>
+      <p class="settings-intro">These preferences are applied to every new answer. Memory, separately, lets the assistant carry facts between conversations.</p>
+
+      <h3 class="settings-subhead">Memory</h3>
       <div class="setting-row">
         <div>
-          <div class="setting-label">Memory</div>
-          <div class="setting-desc">Let the assistant remember details across conversations.</div>
+          <div class="setting-label">Memory enabled</div>
+          <div class="setting-desc">Read and save personal memories across conversations.</div>
         </div>
-        <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
+        <label class="switch"><input type="checkbox" id="prefMemoryEnabled" aria-label="Memory enabled"><span class="slider"></span></label>
       </div>
       <div class="setting-row">
         <div>
-          <div class="setting-label">Custom instructions</div>
-          <div class="setting-desc">Set how responses should sound and what to keep in mind.</div>
+          <div class="setting-label">Use memory in Temporary Chats</div>
+          <div class="setting-desc">Temporary Chats stay isolated unless you allow this.</div>
         </div>
-        <button class="btn">Edit</button>
+        <label class="switch"><input type="checkbox" id="prefTemporaryMemory" aria-label="Use memory in temporary chats"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Manage memories</div>
+          <div class="setting-desc">Review saved facts, pending suggestions and conflicts.</div>
+        </div>
+        <button class="btn" id="prefOpenMemory" type="button">Open memory</button>
+      </div>
+
+      <h3 class="settings-subhead">Answers</h3>
+      <div class="pref-grid">
+        <label class="pref-field">
+          <span>Language</span>
+          <select id="prefLanguage" class="pref-control">
+            <option value="en">English</option>
+            <option value="id">Bahasa Indonesia</option>
+            <option value="es">Spanish</option>
+            <option value="fr">French</option>
+            <option value="de">German</option>
+            <option value="ja">Japanese</option>
+            <option value="zh">Chinese</option>
+            <option value="ar">Arabic</option>
+            <option value="auto">Match my message</option>
+          </select>
+        </label>
+        <label class="pref-field">
+          <span>Response length</span>
+          <select id="prefResponseLength" class="pref-control">
+            <option value="short">Short</option>
+            <option value="balanced">Balanced</option>
+            <option value="detailed">Detailed</option>
+          </select>
+        </label>
+        <label class="pref-field">
+          <span>Response style</span>
+          <select id="prefResponseStyle" class="pref-control">
+            <option value="balanced">Balanced</option>
+            <option value="concise">Concise</option>
+            <option value="explanatory">Explanatory</option>
+            <option value="creative">Creative</option>
+          </select>
+        </label>
+        <label class="pref-field">
+          <span>Tone</span>
+          <select id="prefTone" class="pref-control">
+            <option value="neutral">Neutral</option>
+            <option value="formal">Formal</option>
+            <option value="casual">Casual</option>
+          </select>
+        </label>
+        <label class="pref-field">
+          <span>Coding language</span>
+          <input id="prefCodingLanguage" class="pref-control" type="text" maxlength="40" placeholder="auto">
+        </label>
+        <label class="pref-field">
+          <span>Formatting</span>
+          <select id="prefFormatting" class="pref-control">
+            <option value="markdown">Markdown</option>
+            <option value="plain">Plain text</option>
+            <option value="bullets">Bullet lists</option>
+          </select>
+        </label>
+        <label class="pref-field">
+          <span>Default model</span>
+          <input id="prefDefaultModel" class="pref-control" type="text" maxlength="200" placeholder="Automatic">
+        </label>
+        <label class="pref-field">
+          <span>Default mode</span>
+          <select id="prefDefaultMode" class="pref-control">
+            <option value="fast">Fast</option>
+            <option value="reasoning">Reasoning</option>
+            <option value="high-quality">High quality</option>
+            <option value="coding">Coding</option>
+            <option value="creative">Creative</option>
+            <option value="low-latency">Low latency</option>
+          </select>
+        </label>
+      </div>
+
+      <label class="pref-field pref-field-wide">
+        <span>Custom instructions</span>
+        <textarea id="prefCustomInstructions" class="settings-textarea" rows="4" maxlength="8000"
+          placeholder="e.g. Answer in Bahasa Indonesia and show code in TypeScript."></textarea>
+      </label>
+
+      <h3 class="settings-subhead">Profile</h3>
+      <div class="pref-grid">
+        <label class="pref-field">
+          <span>Display name</span>
+          <input id="prefDisplayName" class="pref-control" type="text" maxlength="80" autocomplete="name">
+        </label>
+        <label class="pref-field">
+          <span>Occupation</span>
+          <input id="prefOccupation" class="pref-control" type="text" maxlength="120">
+        </label>
+        <label class="pref-field">
+          <span>Location</span>
+          <input id="prefLocation" class="pref-control" type="text" maxlength="120">
+        </label>
+        <label class="pref-field pref-field-wide">
+          <span>About you</span>
+          <textarea id="prefAbout" class="settings-textarea" rows="3" maxlength="1000"
+            placeholder="A sentence or two the assistant may keep in mind."></textarea>
+        </label>
+      </div>
+
+      <div class="pref-actions">
+        <button class="btn primary" id="prefSave" type="button">Save personalization</button>
+        <span class="pref-status" id="prefStatus" role="status" aria-live="polite"></span>
       </div>
     </div>
 
@@ -1220,9 +1671,38 @@
             <option value="1" selected>1x</option>
             <option value="1.25">1.25x</option>
             <option value="1.5">1.5x</option>
+            <option value="2">2x</option>
           </select>
         </div>
       </div>
+      <div class="setting-row">
+        <span class="setting-label">Spoken language</span>
+        <div class="select-wrapper">
+          <select class="custom-select" id="voiceLanguageSelect" aria-label="Voice language">
+            <option value="en">English</option>
+            <option value="id">Indonesian</option>
+            <option value="es">Spanish</option>
+            <option value="fr">French</option>
+            <option value="de">German</option>
+            <option value="pt">Portuguese</option>
+          </select>
+        </div>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">Voice activity detection</span>
+        <label class="switch">
+          <input type="checkbox" id="voiceVadToggle" checked aria-label="Stop recording automatically when you stop speaking">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">Push to talk</span>
+        <label class="switch">
+          <input type="checkbox" id="voicePttToggle" aria-label="Hold the microphone button to talk">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="setting-desc" id="voiceSupportNote">Read aloud uses the browser voice until an audio provider is configured.</div>
     </div>
 
 <!-- USAGE -->
@@ -1387,6 +1867,578 @@
          Pinned versions plus a same-origin path mean no SRI attribute is needed
          and the Content-Security-Policy can stay at script-src 'self'. -->
     <!-- DOMPurify: sanitizes Markdown-rendered HTML before it is injected into the DOM -->
+    <!-- VOICE PLAYER, HISTORY AND TOOLS (Section 11) -->
+    <div class="voice-player" id="voicePlayer" hidden role="region" aria-label="Read aloud controls">
+        <span class="voice-player-label" id="voicePlayerLabel">Read aloud</span>
+        <button class="voice-player-btn" id="voicePause" type="button" aria-pressed="false" aria-label="Pause reading">Pause</button>
+        <button class="voice-player-btn" id="voiceStop" type="button" aria-label="Stop reading">Stop</button>
+        <label class="voice-player-field">Speed
+            <select id="voiceSpeed" aria-label="Playback speed">
+                <option value="0.75">0.75x</option>
+                <option value="1" selected>1x</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2x</option>
+            </select>
+        </label>
+        <label class="voice-player-field">Language
+            <select id="voiceLang" aria-label="Voice language">
+                <option value="en">EN</option>
+                <option value="id">ID</option>
+                <option value="es">ES</option>
+                <option value="fr">FR</option>
+                <option value="de">DE</option>
+                <option value="pt">PT</option>
+            </select>
+        </label>
+        <label class="voice-player-field">Voice
+            <select id="voicePick" aria-label="Voice"><option value="alloy">Auto</option></select>
+        </label>
+        <button class="voice-player-btn" id="voiceHistoryOpen" type="button" aria-expanded="false" aria-label="Open audio playback history">History</button>
+    </div>
+
+    <div class="voice-history" id="voiceHistoryPanel" hidden role="dialog" aria-labelledby="voiceHistoryTitle">
+        <header class="voice-history-head">
+            <h2 id="voiceHistoryTitle">Audio playback history</h2>
+            <button class="voice-panel-close" id="voiceHistoryClose" type="button" aria-label="Close audio history">×</button>
+        </header>
+        <ul class="voice-history-list" id="voiceHistoryList"></ul>
+        <div class="voice-history-empty" id="voiceHistoryEmpty">Nothing read aloud yet.</div>
+        <button class="btn" id="voiceHistoryClear" type="button">Clear history</button>
+    </div>
+
+    <div class="live-voice-overlay" id="liveVoiceOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="liveVoiceTitle">
+        <div class="live-voice-panel">
+            <header class="live-voice-head">
+                <h2 id="liveVoiceTitle">Live voice</h2>
+                <span class="live-voice-status" id="liveVoiceStatus" role="status" aria-live="polite">Ready</span>
+                <button class="voice-panel-close" id="liveVoiceClose" type="button" aria-label="Close live voice">×</button>
+            </header>
+            <div class="live-voice-indicator" id="liveVoiceIndicator" data-state="idle" role="status" aria-live="polite">
+                <span class="live-voice-ring" aria-hidden="true"></span>
+                <span class="live-voice-state" id="liveVoiceIndicatorLabel">Tap the microphone to start</span>
+            </div>
+            <div class="live-voice-transcript" id="liveVoiceTranscript" aria-live="polite" aria-label="Live transcript"></div>
+            <div class="live-voice-controls">
+                <button class="btn primary live-voice-mic" id="liveVoiceMic" type="button" aria-pressed="false" aria-label="Start listening">Microphone</button>
+                <button class="btn" id="liveVoiceInterrupt" type="button" aria-label="Interrupt the assistant">Interrupt</button>
+                <button class="btn" id="liveVoiceMute" type="button" aria-pressed="false" aria-label="Mute microphone">Mute</button>
+                <button class="btn" id="liveVoiceToText" type="button" aria-label="Switch back to text chat">Switch to text</button>
+            </div>
+            <label class="live-voice-toggle">
+                <input type="checkbox" id="liveVoiceVad" checked>
+                Automatic turn-taking (voice activity detection)
+            </label>
+            <p class="live-voice-hint" id="liveVoiceHint">Speak naturally. The assistant answers out loud and stops when you start talking.</p>
+        </div>
+    </div>
+
+    <div class="voice-tools" id="voiceToolsPanel" hidden role="dialog" aria-labelledby="voiceToolsTitle">
+        <header class="voice-history-head">
+            <h2 id="voiceToolsTitle">Voice &amp; audio tools</h2>
+            <button class="voice-panel-close" id="voiceToolClose" type="button" aria-label="Close audio tools">×</button>
+        </header>
+        <label class="voice-tool-field">Action
+            <select id="voiceToolOperation" aria-label="Audio action">
+                <option value="transcribe">Transcribe</option>
+                <option value="summarize">Summarize</option>
+                <option value="meeting_notes">Meeting notes</option>
+                <option value="diarize">Speaker diarization</option>
+                <option value="action_items">Action items</option>
+                <option value="translate">Translate</option>
+                <option value="podcast_summary">Podcast summary</option>
+            </select>
+        </label>
+        <label class="voice-tool-field">Language
+            <input id="voiceToolLanguage" type="text" maxlength="12" placeholder="en" aria-label="Spoken language or translation target">
+        </label>
+        <label class="voice-tool-field">Audio file
+            <input id="voiceToolFile" type="file" accept="audio/*,.mp3,.wav,.m4a,.webm,.ogg">
+        </label>
+        <div class="voice-tool-record">
+            <button class="btn" id="voiceToolRecord" type="button" aria-pressed="false">Record</button>
+            <span class="voice-tool-status" id="voiceToolStatus">No audio selected</span>
+        </div>
+        <audio id="voiceToolAudio" controls preload="metadata" hidden></audio>
+        <div class="voice-tool-result" id="voiceToolsResult" role="status" aria-live="polite"></div>
+        <div class="voice-tool-actions">
+            <button class="btn primary" id="voiceToolRun" type="button">Run</button>
+            <button class="btn" id="voiceToolUseComposer" type="button">Use composer text</button>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- Scheduled tasks drawer (Sections 7 and 23.4)                      -->
+    <!-- ================================================================== -->
+    <aside class="memory-drawer tasks-drawer" id="tasksDrawer" role="dialog" aria-modal="true"
+        aria-labelledby="tasksDrawerTitle" hidden>
+        <header class="memory-head">
+            <h2 id="tasksDrawerTitle">Scheduled tasks</h2>
+            <button class="btn-close-settings" id="tasksClose" type="button" aria-label="Close tasks drawer">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </header>
+
+        <div class="memory-categories task-filters" role="group" aria-label="Filter tasks">
+            <button class="memory-chip active" type="button" data-task-filter="">All</button>
+            <button class="memory-chip" type="button" data-task-filter="active">Active</button>
+            <button class="memory-chip" type="button" data-task-filter="paused">Paused</button>
+            <button class="memory-chip" type="button" data-task-filter="failed">Failed</button>
+        </div>
+
+        <ul class="memory-list task-list" id="tasksList" aria-live="polite"></ul>
+        <div class="memory-empty" id="tasksEmpty" hidden>No scheduled tasks yet. Describe one below.</div>
+
+        <form class="memory-form task-form" id="taskForm">
+            <label class="memory-form-label" for="taskPrompt">What should it do?</label>
+            <textarea id="taskPrompt" class="memory-input" rows="2" maxlength="2000"
+                placeholder="Remind me every weekday at 08:00 to review my inbox"
+                aria-label="Task description"></textarea>
+            <div class="task-form-row">
+                <button class="btn" id="taskParse" type="button">Parse</button>
+                <label class="memory-form-label" for="taskTitle">Title</label>
+            </div>
+            <input id="taskTitle" class="memory-select" maxlength="120" aria-label="Task title"
+                placeholder="Short name">
+
+            <label class="memory-form-label" for="taskScheduleType">Schedule</label>
+            <div class="task-form-row">
+                <select id="taskScheduleType" class="memory-select" aria-label="Schedule type">
+                    <option value="one_time">One time</option>
+                    <option value="daily">Daily</option>
+                    <option value="weekly">Weekly</option>
+                    <option value="monthly">Monthly</option>
+                    <option value="custom">Custom</option>
+                </select>
+                <input id="taskDatetime" class="memory-select" type="datetime-local" aria-label="Run at">
+                <input id="taskScheduleValue" class="memory-select" maxlength="120"
+                    aria-label="Schedule expression" hidden>
+            </div>
+
+            <div class="task-form-row">
+                <input id="taskTimezone" class="memory-select" maxlength="80" aria-label="Timezone"
+                    placeholder="Asia/Jakarta">
+                <select id="taskKind" class="memory-select" aria-label="Task type">
+                    <option value="reminder">Reminder</option>
+                </select>
+            </div>
+
+            <div class="task-form-row task-channels">
+                <label class="task-check"><input type="checkbox" id="taskChannelInApp" checked> In app</label>
+                <label class="task-check"><input type="checkbox" id="taskChannelPush"> Browser push</label>
+                <label class="task-check"><input type="checkbox" id="taskChannelEmail"> Email</label>
+            </div>
+
+            <div class="task-form-row">
+                <button class="btn primary" id="taskSave" type="submit">Schedule task</button>
+                <button class="btn" id="taskCancelEdit" type="button" hidden>Cancel edit</button>
+            </div>
+            <p class="memory-note" id="taskNote" role="status" aria-live="polite"></p>
+        </form>
+    </aside>
+
+    <!-- ================================================================== -->
+    <!-- Notification center (Sections 7.3 and 19.1)                       -->
+    <!-- ================================================================== -->
+    <aside class="memory-drawer" id="notificationsDrawer" role="dialog" aria-modal="true"
+        aria-labelledby="notificationsDrawerTitle" hidden>
+        <header class="memory-head">
+            <h2 id="notificationsDrawerTitle">Notifications</h2>
+            <button class="btn-close-settings" id="notificationsClose" type="button"
+                aria-label="Close notifications">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </header>
+
+        <div class="memory-toolbar">
+            <label class="task-check"><input type="checkbox" id="notificationsUnreadOnly"> Unread only</label>
+            <button class="btn-link" id="notificationsMarkAll" type="button">Mark all read</button>
+            <button class="btn-link" id="notificationsClear" type="button">Clear all</button>
+        </div>
+
+        <ul class="memory-list notification-list" id="notificationsList" aria-live="polite"></ul>
+        <div class="memory-empty" id="notificationsEmpty" hidden>No notifications yet.</div>
+
+        <div class="memory-form notification-prefs">
+            <p class="memory-form-label">Delivery</p>
+            <div class="task-form-row task-channels">
+                <label class="task-check"><input type="checkbox" id="prefInApp"> In app</label>
+                <label class="task-check"><input type="checkbox" id="prefPush"> Browser push</label>
+                <label class="task-check"><input type="checkbox" id="prefEmail"> Email</label>
+            </div>
+            <div class="task-form-row">
+                <label class="task-check" for="quietStart">Quiet from</label>
+                <input id="quietStart" class="memory-select" type="time" aria-label="Quiet hours start">
+                <label class="task-check" for="quietEnd">to</label>
+                <input id="quietEnd" class="memory-select" type="time" aria-label="Quiet hours end">
+            </div>
+            <div class="task-form-row">
+                <button class="btn" id="notificationPrefsSave" type="button">Save preferences</button>
+            </div>
+            <p class="memory-note" id="notificationPrefsNote" role="status" aria-live="polite"></p>
+        </div>
+    </aside>
+
+    <!-- ================================================================== -->
+    <!-- Activity center (Section 19.2)                                    -->
+    <!-- ================================================================== -->
+    <aside class="memory-drawer" id="activityDrawer" role="dialog" aria-modal="true"
+        aria-labelledby="activityDrawerTitle" hidden>
+        <header class="memory-head">
+            <h2 id="activityDrawerTitle">Activity</h2>
+            <button class="btn-close-settings" id="activityClose" type="button" aria-label="Close activity">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </header>
+        <div class="memory-toolbar">
+            <select id="activityTypeFilter" class="memory-select" aria-label="Activity type"></select>
+            <button class="btn-link" id="activityClear" type="button">Clear</button>
+        </div>
+        <ul class="memory-list activity-list" id="activityList" aria-live="polite"></ul>
+        <div class="memory-empty" id="activityEmpty" hidden>No activity yet.</div>
+    </aside>
+
+    <!-- ================================================================== -->
+    <!-- Projects & workspaces drawer (Sections 10 and 26.1)                -->
+    <!-- ================================================================== -->
+    <aside class="memory-drawer projects-drawer" id="projectsDrawer" role="dialog" aria-modal="true"
+        aria-labelledby="projectsDrawerTitle" hidden>
+        <header class="memory-head">
+            <h2 id="projectsDrawerTitle">Projects</h2>
+            <button class="btn-close-settings" id="projectsClose" type="button" aria-label="Close projects">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </header>
+
+        <div class="project-workspace-bar">
+            <label class="task-check" for="workspaceSelect">Workspace</label>
+            <select id="workspaceSelect" class="memory-select" aria-label="Workspace"></select>
+            <button class="btn-link" id="projectNewWorkspace" type="button">New workspace</button>
+        </div>
+
+        <div class="project-toolbar">
+            <input type="search" id="projectSearch" class="memory-search" placeholder="Search projects"
+                aria-label="Search projects" autocomplete="off">
+            <button class="btn primary" id="projectNew" type="button">New project</button>
+        </div>
+        <div class="project-filters">
+            <label class="task-check"><input type="checkbox" id="projectFavoritesOnly"> Favorites</label>
+            <label class="task-check"><input type="checkbox" id="projectArchiveToggle"> Include archived</label>
+        </div>
+        <div class="project-filters">
+            <label class="task-check" for="projectSort">Sort</label>
+            <select id="projectSort" class="memory-select" aria-label="Sort projects">
+                <option value="newest">Newest</option>
+                <option value="oldest">Oldest</option>
+                <option value="alphabetical">Alphabetical</option>
+                <option value="updated">Updated</option>
+            </select>
+        </div>
+
+        <ul class="memory-list project-list" id="projectsList" aria-live="polite"></ul>
+        <div class="memory-empty" id="projectsEmpty" hidden>No projects yet. Create one to group chats, files and instructions.</div>
+
+        <section class="project-detail" id="projectDetail" hidden aria-label="Project detail">
+            <div class="project-detail-head">
+                <h3 id="projectDetailName">Project</h3>
+                <span class="task-badge" id="projectDetailRole">member</span>
+            </div>
+            <div class="project-detail-actions">
+                <button class="btn-link" id="projectFavorite" type="button">☆ Favorite</button>
+                <button class="btn-link" id="projectMoveCurrent" type="button">Move current chat here</button>
+                <button class="btn-link" id="projectEdit" type="button">Edit</button>
+                <button class="btn-link danger" id="projectDelete" type="button">Delete</button>
+            </div>
+            <div class="memory-tabs" role="tablist" aria-label="Project sections">
+                <button class="memory-tab active" type="button" role="tab" aria-selected="true" data-project-tab="chats">Chats</button>
+                <button class="memory-tab" type="button" role="tab" aria-selected="false" data-project-tab="files">Files</button>
+                <button class="memory-tab" type="button" role="tab" aria-selected="false" data-project-tab="memory">Instructions &amp; Memory</button>
+                <button class="memory-tab" type="button" role="tab" aria-selected="false" data-project-tab="members">Members</button>
+                <button class="memory-tab" type="button" role="tab" aria-selected="false" data-project-tab="activity">Activity</button>
+            </div>
+            <div class="project-detail-body" id="projectDetailBody"></div>
+        </section>
+
+        <section class="project-detail" id="collectionsSection" aria-label="Collections">
+            <div class="project-detail-head">
+                <h3>Collections</h3>
+                <span class="task-badge">chats &amp; documents</span>
+            </div>
+            <ul class="memory-list project-list" id="collectionsList" aria-live="polite"></ul>
+            <div class="project-detail-body" id="collectionItems"></div>
+            <div class="project-inline">
+                <input id="collectionName" class="memory-select" maxlength="120" placeholder="New collection" aria-label="Collection name">
+                <select id="collectionKind" class="memory-select" aria-label="Collection kind">
+                    <option value="chat">chat</option>
+                    <option value="document">document</option>
+                    <option value="mixed">mixed</option>
+                </select>
+                <button class="btn" id="collectionCreate" type="button">Create</button>
+            </div>
+            <div class="project-inline">
+                <button class="btn-link" id="collectionAddChat" type="button">Add current chat</button>
+                <input id="collectionFileId" class="memory-select" placeholder="File id" aria-label="Document or file id">
+                <button class="btn-link" id="collectionAddFile" type="button">Add document</button>
+            </div>
+            <p class="memory-note" id="collectionNote" role="status" aria-live="polite"></p>
+        </section>
+
+        <form class="memory-form project-form" id="projectForm" hidden>
+            <label class="memory-form-label" for="projectName">Name</label>
+            <input id="projectName" class="memory-select" maxlength="120" aria-label="Project name">
+            <label class="memory-form-label" for="projectDescription">Description</label>
+            <input id="projectDescription" class="memory-select" maxlength="2000" aria-label="Project description">
+            <div class="task-form-row">
+                <label class="task-check" for="projectColor">Color</label>
+                <select id="projectColor" class="memory-select" aria-label="Project color">
+                    <option value="#e5484d">Red</option>
+                    <option value="#f5a524">Amber</option>
+                    <option value="#22a060">Green</option>
+                    <option value="#3b82f6">Blue</option>
+                    <option value="#8b5cf6">Violet</option>
+                    <option value="#ec4899">Pink</option>
+                </select>
+            </div>
+            <label class="memory-form-label" for="projectInstructions">Custom instructions</label>
+            <textarea id="projectInstructions" class="memory-input" rows="3" maxlength="8000"
+                aria-label="Project custom instructions"></textarea>
+            <div class="task-form-row">
+                <button class="btn primary" id="projectSave" type="submit">Create project</button>
+                <button class="btn" id="projectCancel" type="button">Cancel</button>
+            </div>
+            <p class="memory-note" id="projectNote" role="status" aria-live="polite"></p>
+        </form>
+    </aside>
+
+    <!-- ================================================================== -->
+    <!-- My Assistants drawer (Section 9.1–9.3)                             -->
+    <!-- ================================================================== -->
+    <aside class="memory-drawer projects-drawer" id="assistantsDrawer" role="dialog" aria-modal="true"
+        aria-labelledby="assistantsDrawerTitle" hidden>
+        <header class="memory-head">
+            <h2 id="assistantsDrawerTitle">My Assistants</h2>
+            <button class="btn-close-settings" id="assistantsClose" type="button" aria-label="Close assistants">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </header>
+
+        <div class="project-toolbar">
+            <input type="search" id="assistantSearch" class="memory-search" placeholder="Search assistants"
+                aria-label="Search assistants" autocomplete="off">
+            <button class="btn primary" id="assistantNew" type="button">New assistant</button>
+        </div>
+
+        <div class="memory-tabs" role="tablist" aria-label="Assistant library">
+            <button class="memory-tab active" type="button" role="tab" aria-selected="true" data-assistant-view="mine">My Assistants</button>
+            <button class="memory-tab" type="button" role="tab" aria-selected="false" data-assistant-view="featured">Featured</button>
+            <button class="memory-tab" type="button" role="tab" aria-selected="false" data-assistant-view="recent">Recently Used</button>
+        </div>
+
+        <div class="project-filters">
+            <select id="assistantCategory" class="memory-select" aria-label="Assistant category">
+                <option value="all">All categories</option>
+                <option value="coding">Coding</option>
+                <option value="study">Study</option>
+                <option value="writing">Writing</option>
+                <option value="data_analyst">Data Analyst</option>
+                <option value="research">Research</option>
+                <option value="business">Business</option>
+                <option value="general">General</option>
+            </select>
+            <label class="task-check"><input type="checkbox" id="assistantFavoritesOnly"> Favorites</label>
+        </div>
+
+        <ul class="memory-list project-list" id="assistantsList" aria-live="polite"></ul>
+        <div class="memory-empty" id="assistantsEmpty" hidden>No assistants match this view yet.</div>
+
+        <section class="project-detail" id="assistantDetail" hidden aria-label="Assistant detail">
+            <div class="project-detail-head">
+                <h3 id="assistantDetailName">Assistant</h3>
+                <span class="task-badge" id="assistantDetailMeta">private</span>
+            </div>
+            <div class="project-detail-actions">
+                <button class="btn-link" id="assistantStart" type="button">Chat</button>
+                <button class="btn-link" id="assistantFavorite" type="button">☆ Favorite</button>
+                <button class="btn-link" id="assistantDuplicate" type="button">Duplicate</button>
+                <button class="btn-link" id="assistantEdit" type="button">Edit</button>
+                <button class="btn-link danger" id="assistantDelete" type="button">Delete</button>
+            </div>
+            <div class="project-detail-body" id="assistantDetailBody"></div>
+            <div class="assistant-agent">
+                <label class="memory-form-label" for="assistantAgentGoal">Run a multi-step task</label>
+                <textarea id="assistantAgentGoal" class="memory-input" rows="2" maxlength="8000"
+                    placeholder="e.g. Summarise this report and draw the process" aria-label="Agent goal"></textarea>
+                <div class="task-form-row">
+                    <button class="btn primary" id="assistantRunAgent" type="button">Run as agent</button>
+                    <button class="btn" id="assistantAgentHistory" type="button">Execution logs</button>
+                </div>
+            </div>
+        </section>
+
+        <form class="memory-form project-form" id="assistantBuilder" hidden>
+            <label class="memory-form-label" for="assistantName">Name</label>
+            <input id="assistantName" class="memory-select" maxlength="120" aria-label="Assistant name">
+            <label class="memory-form-label" for="assistantDescription">Description</label>
+            <input id="assistantDescription" class="memory-select" maxlength="2000" aria-label="Assistant description">
+            <label class="memory-form-label" for="assistantAvatar">Profile image URL</label>
+            <input id="assistantAvatar" class="memory-select" maxlength="2000" placeholder="https://…" aria-label="Assistant profile image URL">
+            <label class="memory-form-label" for="assistantInstruction">System instruction</label>
+            <textarea id="assistantInstruction" class="memory-input" rows="4" maxlength="8000" aria-label="System instruction"></textarea>
+            <div class="task-form-row">
+                <label class="task-check" for="assistantStyle">Response style</label>
+                <select id="assistantStyle" class="memory-select" aria-label="Response style">
+                    <option value="balanced">balanced</option>
+                    <option value="concise">concise</option>
+                    <option value="detailed">detailed</option>
+                    <option value="playful">playful</option>
+                </select>
+            </div>
+            <div class="task-form-row">
+                <label class="task-check" for="assistantBuilderCategory">Category</label>
+                <select id="assistantBuilderCategory" class="memory-select" aria-label="Assistant builder category">
+                    <option value="general">General</option>
+                    <option value="coding">Coding</option>
+                    <option value="study">Study</option>
+                    <option value="writing">Writing</option>
+                    <option value="data_analyst">Data Analyst</option>
+                    <option value="research">Research</option>
+                    <option value="business">Business</option>
+                </select>
+            </div>
+            <label class="memory-form-label" for="assistantPreferredModel">Preferred model</label>
+            <input id="assistantPreferredModel" class="memory-select" maxlength="120" placeholder="optional model id" aria-label="Preferred model">
+            <label class="memory-form-label" for="assistantGreeting">Greeting message</label>
+            <input id="assistantGreeting" class="memory-select" maxlength="1000" aria-label="Greeting message">
+            <label class="memory-form-label" for="assistantStarters">Conversation starters (one per line)</label>
+            <textarea id="assistantStarters" class="memory-input" rows="3" aria-label="Conversation starters"></textarea>
+            <label class="memory-form-label" for="assistantKnowledge">Knowledge base files</label>
+            <select id="assistantKnowledge" class="memory-select" multiple size="3" aria-label="Knowledge bases"></select>
+            <div class="task-form-row">
+                <label class="task-check" for="assistantVisibility">Visibility</label>
+                <select id="assistantVisibility" class="memory-select" aria-label="Assistant visibility">
+                    <option value="private">private</option>
+                    <option value="shared">shared</option>
+                    <option value="public">public</option>
+                </select>
+            </div>
+            <fieldset class="assistant-tools-fieldset">
+                <legend>Tools</legend>
+                <div id="assistantTools" class="assistant-tools-grid"></div>
+            </fieldset>
+            <p class="memory-note" id="assistantPreview" role="status" aria-live="polite"></p>
+            <div class="task-form-row">
+                <button class="btn primary" id="assistantSave" type="submit">Save assistant</button>
+                <button class="btn" id="assistantCancel" type="button">Cancel</button>
+            </div>
+            <p class="memory-note" id="assistantNote" role="status" aria-live="polite"></p>
+        </form>
+    </aside>
+
+    <!-- ================================================================== -->
+    <!-- Code interpreter studio (Section 13.2)                             -->
+    <!-- ================================================================== -->
+    <div class="studio-overlay" id="sandboxStudio" role="dialog" aria-modal="true"
+        aria-labelledby="sandboxStudioTitle" hidden>
+        <div class="studio-box">
+            <header class="studio-head">
+                <h2 id="sandboxStudioTitle">Code Interpreter</h2>
+                <button class="btn-close-settings" id="sandboxClose" type="button" aria-label="Close code interpreter">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+            <textarea id="sandboxCode" class="studio-code" rows="10" spellcheck="false"
+                aria-label="Python code">import json
+rows = [{"month": "Jan", "revenue": 1200}, {"month": "Feb", "revenue": 1750}]
+print(json.dumps(rows, indent=2))
+open("summary.csv", "w").write("month,revenue\nJan,1200\nFeb,1750\n")</textarea>
+            <div class="task-form-row">
+                <label class="task-check" for="sandboxTimeout">Timeout (ms)</label>
+                <input id="sandboxTimeout" class="memory-select" type="number" min="100" max="20000" step="100" value="5000" aria-label="Sandbox timeout in milliseconds">
+                <button class="btn primary" id="sandboxRun" type="button">Run</button>
+                <button class="btn" id="sandboxClear" type="button">Clear</button>
+            </div>
+            <p class="memory-note" id="sandboxNote" role="status" aria-live="polite"></p>
+            <h3 class="project-subhead">stdout</h3>
+            <pre class="studio-output" id="sandboxStdout"></pre>
+            <h3 class="project-subhead">stderr</h3>
+            <pre class="studio-output" id="sandboxStderr"></pre>
+            <h3 class="project-subhead">Artifacts</h3>
+            <div class="sandbox-artifacts" id="sandboxArtifacts"></div>
+            <h3 class="project-subhead">Recent runs</h3>
+            <ul class="project-list" id="sandboxRuns"></ul>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- Data analysis studio (Sections 13.1 and 13.3)                      -->
+    <!-- ================================================================== -->
+    <div class="studio-overlay" id="dataStudio" role="dialog" aria-modal="true"
+        aria-labelledby="dataStudioTitle" hidden>
+        <div class="studio-box">
+            <header class="studio-head">
+                <h2 id="dataStudioTitle">Data Analysis</h2>
+                <button class="btn-close-settings" id="dataStudioClose" type="button" aria-label="Close data analysis">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            </header>
+            <div class="task-form-row">
+                <input type="file" id="dataFile" accept=".csv,.tsv,.xlsx" aria-label="Upload a CSV or XLSX file">
+                <button class="btn primary" id="dataAnalyze" type="button">Analyze</button>
+            </div>
+            <textarea id="dataCsv" class="studio-code" rows="5"
+                aria-label="Paste CSV data">region,month,revenue
+North,Jan,1200
+North,Feb,1750
+South,Jan,900
+South,Feb,1400</textarea>
+            <div class="task-form-row">
+                <label class="task-check" for="dataChartType">Chart</label>
+                <select id="dataChartType" class="memory-select" aria-label="Chart type">
+                    <option value="bar">Bar</option>
+                    <option value="line">Line</option>
+                    <option value="pie">Pie</option>
+                    <option value="scatter">Scatter</option>
+                    <option value="histogram">Histogram</option>
+                    <option value="area">Area</option>
+                    <option value="heatmap">Heatmap</option>
+                </select>
+                <button class="btn" id="dataExportCsv" type="button">Export CSV</button>
+                <button class="btn" id="dataExportXlsx" type="button">Export XLSX</button>
+                <button class="btn" id="dataExportJson" type="button">Export JSON</button>
+            </div>
+            <p class="memory-note" id="dataNote" role="status" aria-live="polite"></p>
+            <div class="data-profile" id="dataProfile"></div>
+            <div class="data-charts" id="dataCharts"></div>
+        </div>
+    </div>
+
+    <!-- ================================================================== -->
+    <!-- Global command palette (Section 15.1)                              -->
+    <!-- ================================================================== -->
+    <div class="palette-overlay" id="commandPalette" role="dialog" aria-modal="true"
+        aria-labelledby="paletteTabs" hidden>
+        <div class="palette-box">
+            <input type="search" id="paletteInput" class="palette-input" autocomplete="off"
+                placeholder="Search chats, messages, files, projects, tasks, images…"
+                aria-label="Search everything">
+            <div class="palette-tabs" id="paletteTabs" role="tablist" aria-label="Search types"></div>
+            <div class="palette-filters">
+                <input type="date" id="paletteDateFrom" class="memory-select" aria-label="From date">
+                <input type="text" id="paletteModel" class="memory-select" placeholder="Model" aria-label="Model filter">
+                <input type="text" id="paletteFileType" class="memory-select" placeholder="File type" aria-label="File type filter">
+                <input type="text" id="paletteTag" class="memory-select" placeholder="Tag" aria-label="Tag filter">
+            </div>
+            <div class="palette-recent">
+                <span class="palette-label">Recent</span>
+                <div class="palette-chips" id="paletteRecent"></div>
+                <button class="btn-link" id="paletteClearRecent" type="button">Clear</button>
+            </div>
+            <ul class="palette-results" id="paletteResults" role="listbox" aria-label="Search results"></ul>
+            <div class="palette-empty" id="paletteEmpty" hidden>No matches.</div>
+            <div class="palette-status" id="paletteStatus" role="status" aria-live="polite"></div>
+        </div>
+    </div>
+
     <script src="vendor/dompurify/3.4.17/purify.min.js"></script>
     <!-- pdf.js: extracts text from uploaded PDFs entirely client-side (lightweight RAG).
          v6 is ESM-only, so js/pdfjs-init.js imports the module and exposes a
@@ -1423,6 +2475,14 @@
     <!-- Web search, URL reader, deep research and report export. -->
     <script src="js/search.js"></script>
     <script src="js/images.js"></script>
+    <!-- Scheduled tasks, reminders and the notification bell (Sections 7, 19). -->
+    <script src="js/tasks.js"></script>
+    <script src="js/notifications.js"></script>
+    <!-- Projects, workspaces, collaboration and the global command palette. -->
+    <script src="js/projects.js"></script>
+    <script src="js/global-search.js"></script>
+    <script src="js/assistants.js"></script>
+    <script src="js/tools-sandbox.js"></script>
     <script src="js/script.js"></script>
 </body>
 </html>

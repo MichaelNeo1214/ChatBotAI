@@ -377,7 +377,8 @@ describe('export and import', () => {
   test('rejects an unsupported export format', async () => {
     const jar = freshJar('export-bad');
     const chat = await createChat(jar);
-    assert.equal((await jar.get(`/api/chats/${chat.id}/export?format=docx`)).status, 400);
+    // Slice 3.2 added DOCX and CSV; XML is still not a supported format.
+    assert.equal((await jar.get(`/api/chats/${chat.id}/export?format=xml`)).status, 400);
   });
 
   test('imports a JSON transcript and a Markdown one', async () => {

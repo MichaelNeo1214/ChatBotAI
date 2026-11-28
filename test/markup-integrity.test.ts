@@ -45,7 +45,7 @@ describe('every button is bound to something', () => {
   });
 
   it('no control is left with an id nothing references', () => {
-    const scripts = ['script.js', 'settings.js', 'ui.js', 'title.js', 'lightbox.js', 'share.js', 'share-view.js', 'chats.js', 'knowledge.js', 'search.js', 'images.js', 'voice.js', 'memory.js', 'canvas.js']
+    const scripts = ['script.js', 'settings.js', 'ui.js', 'title.js', 'lightbox.js', 'share.js', 'share-view.js', 'chats.js', 'knowledge.js', 'search.js', 'images.js', 'voice.js', 'memory.js', 'canvas.js', 'tasks.js', 'notifications.js', 'projects.js', 'global-search.js', 'assistants.js', 'tools-sandbox.js']
       .map((f) => read(`js/${f}`))
       .join('\n');
 
@@ -66,6 +66,19 @@ describe('every button is bound to something', () => {
       'workspaceNav',
       'wsMemory',
       'wsImageLibrary',
+      'wsCanvas',
+      // Target of the Memory drawer's aria-labelledby only.
+      'memoryDrawerTitle',
+    // Targets of aria-labelledby only (voice panels).
+    'voiceHistoryTitle',
+    'voiceToolsTitle',
+    'liveVoiceTitle',
+    // Targets of the task, notification and activity drawers' aria-labelledby only.
+    'tasksDrawerTitle',
+    'notificationsDrawerTitle',
+    'activityDrawerTitle',
+    // Target of the projects drawer's aria-labelledby only.
+    'projectsDrawerTitle',
     ]);
 
     const orphans = [...new Set(idsOf(html))]

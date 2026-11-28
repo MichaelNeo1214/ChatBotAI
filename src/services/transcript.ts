@@ -11,8 +11,9 @@
  */
 
 import { buildPdf } from './pdf.ts';
+import { buildDocx } from './files/docx.ts';
 
-export const EXPORT_FORMATS = ['json', 'markdown', 'txt', 'html', 'pdf'] as const;
+export const EXPORT_FORMATS = ['json', 'markdown', 'txt', 'html', 'pdf', 'docx', 'csv'] as const;
 export type ExportFormat = (typeof EXPORT_FORMATS)[number];
 
 const MAX_IMPORT_MESSAGES = 500;
@@ -142,6 +143,48 @@ export function exportTranscript(format: ExportFormat, transcript: Transcript): 
         body: buildPdf(title, sections),
         contentType: 'application/pdf',
         extension: 'pdf',
+      };
+    }
+
+    case 'docx': {
+      const sections = messages.map((message) => ({
+        heading: `${roleLabel(message.role)} · ${message.created_at}`,
+        paragraphs: [message.content],
+      }));
+      return {
+        body: buildDocx(title, [
+          { heading: 'Conversation', paragraphs: [`Created ${createdAt}`] },
+          ...sections,
+        ]),
+        contentType:
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        extension: 'docx',
+      };
+    }
+
+    case 'csv': {
+      // RFC 4180 quoting, with a BOM so Excel reads UTF-8 correctly.
+      const cell = (value: string): string => `"${value.replace(/"/g, '""')}"`;
+      const rows = [
+        ['conversation', 'role', 'created_at', 'model', 'content'].map(cell).join(','),
+      ];
+      for (const message of messages) {
+        rows.push(
+          [
+            title,
+            message.role,
+            message.created_at,
+            message.model_identifier ?? '',
+            message.content,
+          ]
+            .map(cell)
+            .join(','),
+        );
+      }
+      return {
+        body: Buffer.from(`\uFEFF${rows.join('\r\n')}\r\n`, 'utf8'),
+        contentType: 'text/csv; charset=utf-8',
+        extension: 'csv',
       };
     }
   }

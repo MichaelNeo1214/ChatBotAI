@@ -57,14 +57,21 @@ export interface MessageAttachmentRow {
 
 export interface ConversationShareRow {
   id: string;
-  conversation_id: string;
+  /** Null for project, document and image shares, which have no conversation. */
+  conversation_id: string | null;
   message_id?: string;
+  message_ids: string;
+  share_type: 'conversation' | 'messages' | 'project' | 'document' | 'image';
+  target_id?: string;
+  title?: string;
   share_token: string;
   visibility: 'public' | 'password_protected';
   password_hash?: string;
   redact_pii: number;
   expires_at?: string;
   revoked_at?: string;
+  view_count: number;
+  last_viewed_at?: string;
   created_at: string;
 }
 
@@ -213,6 +220,71 @@ export function permanentDeleteConversation(id: string, userId: string): boolean
     `DELETE FROM conversations WHERE id = ? AND user_id = ?`,
   ).run(id, userId);
   return result.changes > 0;
+}
+
+/** Assigns a conversation to a project, moves it, or removes it with null. */
+export function setConversationProject(
+  id: string,
+  userId: string,
+  projectId: string | null,
+): boolean {
+  return (
+    db
+      .prepare(
+        `UPDATE conversations SET project_id = ?, updated_at = ${NOW_MS}
+         WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+      )
+      .run(projectId, id, userId).changes > 0
+  );
+}
+
+/** Replaces the conversation's tag list. */
+export function setConversationTags(id: string, userId: string, tags: string[]): boolean {
+  return (
+    db
+      .prepare(
+        `UPDATE conversations SET tags = ?, updated_at = ${NOW_MS}
+         WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+      )
+      .run(JSON.stringify(tags), id, userId).changes > 0
+  );
+}
+
+/** Favourite / folder / archive flags for the organization tools (Section 15.2). */
+export function updateConversationOrganization(
+  id: string,
+  userId: string,
+  fields: { isFavorite?: boolean; folderId?: string | null; isArchived?: boolean; isPinned?: boolean },
+): boolean {
+  const sets: string[] = [];
+  const values: SQLInputValue[] = [];
+  if (fields.isFavorite !== undefined) {
+    sets.push('is_favorite = ?');
+    values.push(fields.isFavorite ? 1 : 0);
+  }
+  if (fields.folderId !== undefined) {
+    sets.push('folder_id = ?');
+    values.push(fields.folderId);
+  }
+  if (fields.isArchived !== undefined) {
+    sets.push('is_archived = ?');
+    values.push(fields.isArchived ? 1 : 0);
+  }
+  if (fields.isPinned !== undefined) {
+    sets.push('is_pinned = ?');
+    values.push(fields.isPinned ? 1 : 0);
+  }
+  if (sets.length === 0) return false;
+  sets.push('updated_at = ' + NOW_MS);
+  values.push(id, userId);
+  return (
+    db
+      .prepare(
+        `UPDATE conversations SET ${sets.join(', ')}
+         WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+      )
+      .run(...values).changes > 0
+  );
 }
 
 export function touchConversation(id: string): void {
@@ -382,7 +454,11 @@ export function listMessageAttachments(messageId: string): MessageAttachmentRow[
 // ---------------------------------------------------------------------------
 
 export function createConversationShare(input: {
-  conversationId: string;
+  messageIds?: string[];
+  shareType?: ConversationShareRow['share_type'];
+  targetId?: string;
+  title?: string;
+  conversationId?: string;
   messageId?: string;
   shareToken: string;
   visibility?: 'public' | 'password_protected';
@@ -393,12 +469,17 @@ export function createConversationShare(input: {
   const id = randomUUID();
   db.prepare(
     `INSERT INTO conversation_shares
-       (id, conversation_id, message_id, share_token, visibility, password_hash, redact_pii, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, conversation_id, message_id, message_ids, share_type, target_id, title,
+        share_token, visibility, password_hash, redact_pii, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
-    input.conversationId,
+    input.conversationId ?? null,
     input.messageId ?? null,
+    JSON.stringify(input.messageIds ?? []),
+    input.shareType ?? (input.messageId !== undefined ? 'messages' : 'conversation'),
+    input.targetId ?? null,
+    input.title ?? null,
     input.shareToken,
     input.visibility ?? 'public',
     input.passwordHash ?? null,
@@ -430,4 +511,37 @@ export function listConversationShares(conversationId: string): ConversationShar
   return db
     .prepare(`SELECT * FROM conversation_shares WHERE conversation_id = ? ORDER BY created_at DESC`)
     .all(conversationId) as unknown as ConversationShareRow[];
+}
+
+/** Every share the caller created, newest first, across all their conversations. */
+export function listSharesByUser(userId: string): ConversationShareRow[] {
+  return db
+    .prepare(
+      `SELECT s.* FROM conversation_shares s
+       JOIN conversations c ON c.id = s.conversation_id
+       WHERE c.user_id = ? AND s.revoked_at IS NULL
+       ORDER BY s.created_at DESC`,
+    )
+    .all(userId) as unknown as ConversationShareRow[];
+}
+
+/** Revocation is scoped to the owner of the underlying conversation. */
+export function revokeShareForUser(shareToken: string, userId: string): boolean {
+  return (
+    db
+      .prepare(
+        `UPDATE conversation_shares SET revoked_at = ${NOW_MS}
+         WHERE share_token = ? AND revoked_at IS NULL
+           AND conversation_id IN (SELECT id FROM conversations WHERE user_id = ?)`,
+      )
+      .run(shareToken, userId).changes > 0
+  );
+}
+
+/** View bookkeeping for the shares list. */
+export function recordShareView(shareToken: string): void {
+  db.prepare(
+    `UPDATE conversation_shares SET view_count = view_count + 1, last_viewed_at = ${NOW_MS}
+     WHERE share_token = ?`,
+  ).run(shareToken);
 }

@@ -97,6 +97,11 @@ export interface ScheduledTaskRow {
   max_retries: number;
   backoff_seconds: number;
   notification_channels: string;
+  task_kind: string;
+  source_url?: string;
+  custom_interval_minutes?: number;
+  last_output?: string;
+  last_error?: string;
   created_at: string;
   updated_at: string;
 }
@@ -176,6 +181,24 @@ export function getProject(id: string, userId: string): ProjectRow | undefined {
     .get(userId, id, userId) as unknown as ProjectRow | undefined;
 }
 
+/** One project by id, without an owner filter. Used only by the share reader. */
+export function getProjectById(id: string): ProjectRow | undefined {
+  return db.prepare(`SELECT * FROM projects WHERE id = ?`).get(id) as unknown as
+    | ProjectRow
+    | undefined;
+}
+
+/** Like `getProject`, but archived projects are still visible (and restorable). */
+export function getProjectAnyState(id: string, userId: string): ProjectRow | undefined {
+  return db
+    .prepare(
+      `SELECT p.* FROM projects p
+       LEFT JOIN project_members pm ON pm.project_id = p.id AND pm.user_id = ?
+       WHERE p.id = ? AND (p.owner_id = ? OR pm.user_id IS NOT NULL)`,
+    )
+    .get(userId, id, userId) as unknown as ProjectRow | undefined;
+}
+
 export function listProjects(input: {
   userId: string;
   includeArchived?: boolean;
@@ -214,6 +237,7 @@ export function updateProject(
     values.push(toSqlValue(value));
   }
   if (sets.length === 0) return false;
+  sets.push(`updated_at = ${NOW_MS}`);
   values.push(id, userId);
   const stmt = db.prepare(
     `UPDATE projects SET ${sets.join(', ')} WHERE id = ? AND owner_id = ?`,
@@ -564,13 +588,17 @@ export function createScheduledTask(input: {
   timezone: string;
   nextRunAt: string;
   notificationChannels?: string[];
+  taskKind?: string;
+  sourceUrl?: string;
+  customIntervalMinutes?: number;
 }): ScheduledTaskRow {
   const id = randomUUID();
   db.prepare(
     `INSERT INTO scheduled_tasks
        (id, user_id, conversation_id, assistant_id, title, prompt, schedule_type,
-        cron_expression, timezone, next_run_at, notification_channels)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        cron_expression, timezone, next_run_at, notification_channels,
+        task_kind, source_url, custom_interval_minutes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     input.userId,
@@ -583,6 +611,9 @@ export function createScheduledTask(input: {
     input.timezone,
     input.nextRunAt,
     JSON.stringify(input.notificationChannels ?? ['in_app']),
+    input.taskKind ?? 'reminder',
+    input.sourceUrl ?? null,
+    input.customIntervalMinutes ?? null,
   );
   const row = getScheduledTask(id);
   if (!row) throw new Error(`Task ${id} vanished immediately after insert`);
@@ -595,12 +626,32 @@ export function getScheduledTask(id: string): ScheduledTaskRow | undefined {
     .get(id) as unknown as ScheduledTaskRow | undefined;
 }
 
-export function listScheduledTasksByUser(userId: string): ScheduledTaskRow[] {
+export function listScheduledTasksByUser(
+  userId: string,
+  status?: ScheduledTaskRow['status'],
+): ScheduledTaskRow[] {
+  if (status !== undefined) {
+    return db
+      .prepare(
+        `SELECT * FROM scheduled_tasks WHERE user_id = ? AND status = ? ORDER BY next_run_at ASC`,
+      )
+      .all(userId, status) as unknown as ScheduledTaskRow[];
+  }
   return db
     .prepare(
       `SELECT * FROM scheduled_tasks WHERE user_id = ? ORDER BY next_run_at ASC`,
     )
     .all(userId) as unknown as ScheduledTaskRow[];
+}
+
+/** One task, only when `userId` owns it. Cross-user access is a 404. */
+export function getScheduledTaskForUser(
+  id: string,
+  userId: string,
+): ScheduledTaskRow | undefined {
+  return db
+    .prepare(`SELECT * FROM scheduled_tasks WHERE id = ? AND user_id = ?`)
+    .get(id, userId) as unknown as ScheduledTaskRow | undefined;
 }
 
 export function listDueScheduledTasks(): ScheduledTaskRow[] {
@@ -619,8 +670,9 @@ export function updateScheduledTask(
   fields: Partial<Pick<
     ScheduledTaskRow,
     'title' | 'prompt' | 'schedule_type' | 'cron_expression' | 'timezone' |
-    'next_run_at' | 'status' | 'max_retries' | 'backoff_seconds' | 'notification_channels'
-  >>,
+    'next_run_at' | 'status' | 'max_retries' | 'backoff_seconds' | 'retry_count' |
+    'task_kind' | 'source_url'
+  >> & { notification_channels?: string[] },
 ): boolean {
   const sets: string[] = [];
   const values: SQLInputValue[] = [];
@@ -656,6 +708,51 @@ export function markTaskLastRun(id: string, lastRunAt: string): void {
   ).run(lastRunAt, id);
 }
 
+/**
+ * Records the outcome of one attempt on the task row itself: the last output,
+ * the failure reason and the retry counter the worker reads next tick.
+ */
+export function recordTaskRun(input: {
+  id: string;
+  lastRunAt?: string;
+  nextRunAt?: string;
+  status?: ScheduledTaskRow['status'];
+  retryCount?: number;
+  lastOutput?: string | null;
+  lastError?: string | null;
+}): void {
+  const sets: string[] = [];
+  const values: SQLInputValue[] = [];
+  if (input.lastRunAt !== undefined) {
+    sets.push('last_run_at = ?');
+    values.push(input.lastRunAt);
+  }
+  if (input.nextRunAt !== undefined) {
+    sets.push('next_run_at = ?');
+    values.push(input.nextRunAt);
+  }
+  if (input.status !== undefined) {
+    sets.push('status = ?');
+    values.push(input.status);
+  }
+  if (input.retryCount !== undefined) {
+    sets.push('retry_count = ?');
+    values.push(input.retryCount);
+  }
+  if (input.lastOutput !== undefined) {
+    sets.push('last_output = ?');
+    values.push(input.lastOutput);
+  }
+  if (input.lastError !== undefined) {
+    sets.push('last_error = ?');
+    values.push(input.lastError);
+  }
+  if (sets.length === 0) return;
+  sets.push(`updated_at = ${NOW_MS}`);
+  values.push(input.id);
+  db.prepare(`UPDATE scheduled_tasks SET ${sets.join(', ')} WHERE id = ?`).run(...values);
+}
+
 // ---------------------------------------------------------------------------
 // Task executions
 // ---------------------------------------------------------------------------
@@ -663,15 +760,65 @@ export function markTaskLastRun(id: string, lastRunAt: string): void {
 export function createTaskExecution(input: {
   taskId: string;
   idempotencyKey: string;
+  scheduledFor?: string;
+  attemptNumber?: number;
 }): TaskExecutionRow {
   const id = randomUUID();
   db.prepare(
-    `INSERT INTO task_executions (id, task_id, idempotency_key, status, attempt_number)
-     VALUES (?, ?, ?, 'pending', 1)`,
-  ).run(id, input.taskId, input.idempotencyKey);
+    `INSERT INTO task_executions
+       (id, task_id, idempotency_key, status, attempt_number, scheduled_for)
+     VALUES (?, ?, ?, 'pending', ?, ?)`,
+  ).run(
+    id,
+    input.taskId,
+    input.idempotencyKey,
+    input.attemptNumber ?? 1,
+    input.scheduledFor ?? null,
+  );
   const row = getTaskExecution(id);
   if (!row) throw new Error(`Task execution ${id} vanished immediately after insert`);
   return row;
+}
+
+/**
+ * Claims one occurrence for execution.
+ *
+ * The UNIQUE index on `idempotency_key` is the whole guard: two workers racing
+ * on the same occurrence both try to insert, exactly one insert succeeds, and
+ * the loser gets `created: false` with the existing row instead of running the
+ * task a second time. This is a database guarantee, not a check-then-write.
+ */
+export function claimTaskExecution(input: {
+  taskId: string;
+  idempotencyKey: string;
+  scheduledFor?: string;
+  attemptNumber?: number;
+}): { execution: TaskExecutionRow; created: boolean } {
+  const id = randomUUID();
+  const result = db
+    .prepare(
+      `INSERT OR IGNORE INTO task_executions
+         (id, task_id, idempotency_key, status, attempt_number, scheduled_for)
+       VALUES (?, ?, ?, 'pending', ?, ?)`,
+    )
+    .run(
+      id,
+      input.taskId,
+      input.idempotencyKey,
+      input.attemptNumber ?? 1,
+      input.scheduledFor ?? null,
+    );
+  const row = getTaskExecutionByIdempotencyKey(input.idempotencyKey);
+  if (!row) throw new Error(`Task execution ${input.idempotencyKey} vanished immediately after claim`);
+  return { execution: row, created: Number(result.changes) > 0 };
+}
+
+/** Executions currently holding the task. Used for the execution limit. */
+export function countRunningTaskExecutions(taskId: string): number {
+  const row = db
+    .prepare(`SELECT COUNT(*) AS c FROM task_executions WHERE task_id = ? AND status = 'running'`)
+    .get(taskId) as unknown as { c: number };
+  return Number(row.c);
 }
 
 export function getTaskExecution(id: string): TaskExecutionRow | undefined {
@@ -751,18 +898,29 @@ export function getNotification(id: string): NotificationRow | undefined {
 export function listNotificationsByUser(input: {
   userId: string;
   unreadOnly?: boolean;
+  category?: string;
   limit?: number;
   offset?: number;
 }): NotificationRow[] {
-  const { userId, unreadOnly = false, limit = 50, offset = 0 } = input;
+  const { userId, unreadOnly = false, category, limit = 50, offset = 0 } = input;
   let sql = `SELECT * FROM notifications WHERE user_id = ?`;
   const params: SQLInputValue[] = [userId];
   if (unreadOnly) {
     sql += ` AND is_read = 0`;
   }
+  if (category !== undefined) {
+    sql += ` AND category = ?`;
+    params.push(category);
+  }
   sql += ` ORDER BY created_at DESC LIMIT ? OFFSET ?`;
   params.push(limit, offset);
   return db.prepare(sql).all(...params) as unknown as NotificationRow[];
+}
+
+/** DELETE /api/notifications — clear every notification for this account. */
+export function clearAllNotifications(userId: string): number {
+  const result = db.prepare(`DELETE FROM notifications WHERE user_id = ?`).run(userId);
+  return Number(result.changes);
 }
 
 export function markNotificationRead(id: string, userId: string): boolean {
@@ -843,6 +1001,9 @@ export function createCanvasDocument(input: {
   );
   const row = getCanvasDocument(id);
   if (!row) throw new Error(`Canvas document ${id} vanished immediately after insert`);
+  // Version 1 is the document as created, so the first edit always has
+  // something to compare against and restore to.
+  createCanvasVersion({ documentId: id, userId: input.userId, changeSummary: 'created' });
   return row;
 }
 
@@ -920,7 +1081,17 @@ export function createCanvasVersion(input: {
 }): CanvasVersionRow {
   const doc = getCanvasDocument(input.documentId, input.userId);
   if (!doc) throw new Error(`Canvas document ${input.documentId} not found`);
-  const versionNumber = input.versionNumber ?? (doc.content !== '' ? 2 : 1);
+  // Sequential numbering is the whole identity of a version: two edits in a
+  // row used to both pick number 2 and collide on the unique index.
+  const versionNumber =
+    input.versionNumber ??
+    Number(
+      (db
+        .prepare(
+          `SELECT COALESCE(MAX(version_number), 0) + 1 AS next FROM canvas_versions WHERE document_id = ?`,
+        )
+        .get(input.documentId) as unknown as { next: number }).next,
+    );
   const id = randomUUID();
   db.prepare(
     `INSERT INTO canvas_versions
@@ -963,7 +1134,15 @@ export function restoreCanvasVersion(documentId: string, versionId: string, user
   const current = db.prepare(
     `UPDATE canvas_documents SET title = ?, content = ?, updated_at = ${NOW_MS} WHERE id = ? AND user_id = ?`,
   ).run(version.title, version.content, documentId, userId);
-  return current.changes > 0;
+  if (current.changes === 0) return false;
+  // Record the restore as its own state: otherwise the history stops at the
+  // version that was restored and can no longer explain the current content.
+  createCanvasVersion({
+    documentId,
+    userId,
+    changeSummary: `restored version ${version.version_number}`,
+  });
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -1008,4 +1187,43 @@ export function purgeExpiredMemories(): number {
     `DELETE FROM user_memories WHERE expires_at IS NOT NULL AND expires_at <= datetime('now')`,
   ).run();
   return Number(result.changes);
+}
+
+// ---------------------------------------------------------------------------
+// Task audit trail (Section 23.4)
+// ---------------------------------------------------------------------------
+
+export interface TaskAuditRow {
+  id: string;
+  user_id?: string;
+  task_id?: string;
+  action: string;
+  detail: string;
+  created_at: string;
+}
+
+export function appendTaskAudit(input: {
+  userId?: string;
+  taskId?: string;
+  action: string;
+  detail?: Record<string, unknown>;
+}): void {
+  db.prepare(
+    `INSERT INTO task_audit_log (id, user_id, task_id, action, detail)
+     VALUES (?, ?, ?, ?, ?)`,
+  ).run(
+    randomUUID(),
+    input.userId ?? null,
+    input.taskId ?? null,
+    input.action,
+    JSON.stringify(input.detail ?? {}),
+  );
+}
+
+export function listTaskAudit(taskId: string, limit = 50): TaskAuditRow[] {
+  return db
+    .prepare(
+      `SELECT * FROM task_audit_log WHERE task_id = ? ORDER BY created_at DESC LIMIT ?`,
+    )
+    .all(taskId, limit) as unknown as TaskAuditRow[];
 }

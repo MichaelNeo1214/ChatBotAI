@@ -14,7 +14,7 @@
    opened" with nothing to act on. */
 'use strict';
 
-const CACHE_NAME = 'chatbotai-static-v9';
+const CACHE_NAME = 'chatbotai-static-v12';
 const OFFLINE_URL = '/index.html';
 
 // Everything is served from this origin (see vendor/). Nothing here needs a
@@ -38,6 +38,12 @@ const PRECACHE_URLS = [
   '/js/title.js',
   '/js/ui.js',
   '/js/images.js',
+  '/js/tasks.js',
+  '/js/notifications.js',
+  '/js/projects.js',
+  '/js/global-search.js',
+  '/js/assistants.js',
+  '/js/tools-sandbox.js',
   '/js/script.js',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

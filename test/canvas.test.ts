@@ -1,252 +1,331 @@
 /**
- * Split-Screen Canvas & Document Editor (Section 12) — backend route tests.
+ * Split-Screen Canvas & Document Editor (Section 12) — backend tests.
  *
- * Covers: document CRUD, automatic version snapshots, version history,
- * diff comparison, restore, AI inline actions, DOCX/PDF/Markdown export,
- * and strict cross-user 404 isolation.
+ * Covers document CRUD with snapshots, sequential version numbering, diff,
+ * restore (including the restore snapshot), inline AI actions and document
+ * generators, DOCX/PDF/Markdown export, validation, and strict cross-user
+ * isolation.
  */
 
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { after, describe, it } from 'node:test';
 import { createTestServer, uniqueDbPath, CookieJar } from './helpers.ts';
 
-const BYOK_ENCRYPTION_KEY = Buffer.from(
+process.env.DATABASE_PATH = uniqueDbPath();
+process.env.AI_PROVIDER = 'mock';
+process.env.BYOK_ENCRYPTION_KEY = Buffer.from(
   'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
-  'base64'
+  'base64',
 ).toString('base64');
 
-function authHeaders(jar: CookieJar): Record<string, string> {
-  const cookie = jar.cookies.get('cbai_session') ?? '';
-  return { Cookie: cookie };
+let emailCounter = 0;
+function nextEmail(prefix: string): string {
+  emailCounter += 1;
+  return `${prefix}${emailCounter}@example.com`;
 }
 
-async signup(serverBaseUrl: string, jar: CookieJar, email: string): Promise<void> {
-  const res = await fetch(`${serverBaseUrl}/api/auth/signup`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, name: 'Test User', password: 'password123' }),
+async function signup(baseUrl: string, jar: CookieJar, prefix = 'canvas'): Promise<void> {
+  const res = await jar.post('/api/auth/signup', {
+    email: nextEmail(prefix),
+    name: 'Canvas Tester',
+    password: 'password123',
   });
   assert.strictEqual(res.status, 201, 'signup should succeed');
-  const setCookie = res.headers.get('set-cookie') ?? '';
-  const match = setCookie.match(/cbai_session=([^;]+)/);
-  assert.ok(match, 'session cookie should be set');
-  jar.cookies.set('cbai_session', match[1]!);
 }
 
-describe('Canvas Document CRUD (Section 12)', () => {
-  it('creates, lists, updates and deletes a canvas document with user isolation', async () => {
-    process.env.DATABASE_PATH = uniqueDbPath();
-    process.env.BYOK_ENCRYPTION_KEY = BYOK_ENCRYPTION_KEY;
-    process.env.AI_PROVIDER = 'mock';
+/** Servers are closed once the file finishes; a listener left open hangs the run. */
+const openServers: Array<{ close(): Promise<void> }> = [];
 
-    const server = await createTestServer();
-    const jarA = new CookieJar({ baseUrl: server.baseUrl, name: 'A' });
-    const jarB = new CookieJar({ baseUrl: server.baseUrl, name: 'B' });
+async function testServer() {
+  const server = await createTestServer();
+  openServers.push(server);
+  return server;
+}
 
-    await signup(server.baseUrl, jarA, 'alice@example.com');
-    await signup(server.baseUrl, jarB, 'bob@example.com');
+after(async () => {
+  await Promise.all(openServers.map((server) => server.close()));
+});
 
-    // Alice creates a canvas document
-    const created = await fetch(`${server.baseUrl}/api/canvas`, {
-      method: 'POST',
-      headers: { ...authHeaders(jarA), 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        title: 'My Document',
-        mode: 'markdown',
-        content: '# Hello\n\nThis is a canvas document.',
-      }),
+interface CanvasDoc {
+  id: string;
+  title: string;
+  mode: 'richtext' | 'markdown' | 'code';
+  language: string | null;
+  content: string;
+  conversation_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+interface CanvasVersion {
+  id: string;
+  document_id: string;
+  version_number: number;
+  title: string;
+  content: string;
+  change_summary: string | null;
+}
+
+async function createDocument(
+  jar: CookieJar,
+  body: Record<string, unknown>,
+): Promise<CanvasDoc> {
+  const res = await jar.post('/api/canvas', body);
+  assert.strictEqual(res.status, 201, 'create should return 201');
+  const parsed = (await res.json()) as { document: CanvasDoc };
+  return parsed.document;
+}
+
+describe('Canvas documents (Section 12)', () => {
+  it('creates a document with an initial version, lists, searches, updates and deletes it', async () => {
+    const server = await testServer();
+    const alice = new CookieJar({ baseUrl: server.baseUrl, name: 'alice' });
+    const bob = new CookieJar({ baseUrl: server.baseUrl, name: 'bob' });
+    await signup(server.baseUrl, alice, 'doc');
+    await signup(server.baseUrl, bob, 'doc');
+
+    const doc = await createDocument(alice, {
+      title: 'Release notes',
+      mode: 'markdown',
+      content: '# Release\n\nFirst draft.',
     });
-    assert.strictEqual(created.status, 201, 'create should return 201');
-    const createdBody = await created.json();
-    const docId = createdBody.document.id;
-    assert.strictEqual(createdBody.document.title, 'My Document');
-    assert.strictEqual(createdBody.document.mode, 'markdown');
+    assert.strictEqual(doc.title, 'Release notes');
+    assert.strictEqual(doc.mode, 'markdown');
+    assert.strictEqual(doc.content, '# Release\n\nFirst draft.');
 
-    // Alice lists her documents
-    const listA = await fetch(`${server.baseUrl}/api/canvas`, {
-      headers: { ...authHeaders(jarA), Accept: 'application/json' },
-    });
-    assert.strictEqual(listA.status, 200);
-    const listABody = await listA.json();
-    assert.strictEqual(listABody.documents.length, 1, 'Alice should have 1 document');
+    const versions = (await (await alice.get(`/api/canvas/${doc.id}/versions`)).json()) as {
+      versions: CanvasVersion[];
+    };
+    assert.strictEqual(versions.versions.length, 1, 'creation records version 1');
+    assert.strictEqual(versions.versions[0]!.version_number, 1);
+    assert.strictEqual(versions.versions[0]!.change_summary, 'created');
 
-    // Bob lists his documents — should be empty
-    const listB = await fetch(`${server.baseUrl}/api/canvas`, {
-      headers: { ...authHeaders(jarB), Accept: 'application/json' },
-    });
-    const listBBody = await listB.json();
-    assert.strictEqual(listBBody.documents.length, 0, 'Bob should have 0 documents');
+    const list = (await (await alice.get('/api/canvas')).json()) as {
+      documents: CanvasDoc[];
+      total: number;
+    };
+    assert.strictEqual(list.documents.length, 1);
+    assert.strictEqual(list.total, 1);
 
-    // Alice reads her document
-    const getRes = await fetch(`${server.baseUrl}/api/canvas/${docId}`, {
-      headers: { ...authHeaders(jarA), Accept: 'application/json' },
-    });
-    assert.strictEqual(getRes.status, 200);
-    const getBody = await getRes.json();
-    assert.strictEqual(getBody.document.content, '# Hello\n\nThis is a canvas document.');
+    const search = (await (await alice.get('/api/canvas?search=Release')).json()) as {
+      documents: CanvasDoc[];
+    };
+    assert.strictEqual(search.documents.length, 1);
+    const miss = (await (await alice.get('/api/canvas?search=zzz')).json()) as {
+      documents: CanvasDoc[];
+    };
+    assert.strictEqual(miss.documents.length, 0);
 
-    // Bob tries to read Alice's document — 404
-    const bobGet = await fetch(`${server.baseUrl}/api/canvas/${docId}`, {
-      headers: { ...authHeaders(jarB), Accept: 'application/json' },
-    });
-    assert.strictEqual(bobGet.status, 404, 'Bob should get 404 for Alice document');
+    const bobList = (await (await bob.get('/api/canvas')).json()) as { documents: CanvasDoc[] };
+    assert.strictEqual(bobList.documents.length, 0, 'documents are per user');
+    assert.strictEqual((await bob.get(`/api/canvas/${doc.id}`)).status, 404);
+    assert.strictEqual(
+      (await bob.patch(`/api/canvas/${doc.id}`, { content: 'hijacked' })).status,
+      404,
+    );
+    assert.strictEqual((await bob.delete(`/api/canvas/${doc.id}`)).status, 404);
+    assert.strictEqual((await bob.get(`/api/canvas/${doc.id}/versions`)).status, 404);
+    assert.strictEqual((await bob.get(`/api/canvas/${doc.id}/export?format=md`)).status, 404);
 
-    // Alice updates her document (should create a version snapshot)
-    const updated = await fetch(`${server.baseUrl}/api/canvas/${docId}`, {
-      method: 'PATCH',
-      headers: { ...authHeaders(jarA), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: '# Hello\n\nThis is updated.' }),
+    const updated = await alice.patch(`/api/canvas/${doc.id}`, {
+      title: 'Release notes v2',
+      content: '# Release\n\nSecond draft.',
     });
-    assert.strictEqual(updated.status, 200, 'update should return 200');
-    const updatedBody = await updated.json();
-    assert.strictEqual(updatedBody.versionCreated, true, 'should create a version on content change');
+    assert.strictEqual(updated.status, 200);
+    const updatedBody = (await updated.json()) as {
+      document: CanvasDoc;
+      versionCreated: boolean;
+    };
+    assert.strictEqual(updatedBody.versionCreated, true);
+    assert.strictEqual(updatedBody.document.title, 'Release notes v2');
 
-    // Alice reads document versions
-    const versionsRes = await fetch(`${server.baseUrl}/api/canvas/${docId}/versions`, {
-      headers: { ...authHeaders(jarA), Accept: 'application/json' },
-    });
-    assert.strictEqual(versionsRes.status, 200);
-    const versionsBody = await versionsRes.json();
-    assert.ok(versionsBody.versions.length >= 1, 'should have at least 1 version');
+    // A title-only change does not create a version.
+    const renamed = await alice.patch(`/api/canvas/${doc.id}`, { title: 'Release notes final' });
+    const renamedBody = (await renamed.json()) as { versionCreated: boolean };
+    assert.strictEqual(renamedBody.versionCreated, false);
 
-    // Alice exports as markdown
-    const mdRes = await fetch(`${server.baseUrl}/api/canvas/${docId}/export?format=md`, {
-      headers: { ...authHeaders(jarA) },
-    });
-    assert.strictEqual(mdRes.status, 200, 'md export should return 200');
-    assert.strictEqual(mdRes.headers.get('content-type'), 'text/markdown; charset=utf-8');
+    const deleted = await alice.delete(`/api/canvas/${doc.id}`);
+    assert.strictEqual(deleted.status, 204);
+    assert.strictEqual((await alice.get(`/api/canvas/${doc.id}`)).status, 404);
+  });
 
-    // Alice exports as PDF
-    const pdfRes = await fetch(`${server.baseUrl}/api/canvas/${docId}/export?format=pdf`, {
-      headers: { ...authHeaders(jarA) },
-    });
-    assert.strictEqual(pdfRes.status, 200, 'pdf export should return 200');
-    assert.strictEqual(pdfRes.headers.get('content-type'), 'application/pdf');
+  it('numbers versions sequentially across several edits and restores them', async () => {
+    const server = await testServer();
+    const alice = new CookieJar({ baseUrl: server.baseUrl, name: 'alice' });
+    await signup(server.baseUrl, alice, 'versions');
 
-    // Alice exports as DOCX
-    const docxRes = await fetch(`${server.baseUrl}/api/canvas/${docId}/export?format=docx`, {
-      headers: { ...authHeaders(jarA) },
+    const doc = await createDocument(alice, {
+      title: 'Draft',
+      content: 'line one',
     });
-    assert.strictEqual(docxRes.status, 200, 'docx export should return 200');
-    assert.ok(
-      docxRes.headers.get('content-type')?.includes('wordprocessingml.document'),
-      'docx export should have correct content type'
+
+    await alice.patch(`/api/canvas/${doc.id}`, { content: 'line one\nline two' });
+    await alice.patch(`/api/canvas/${doc.id}`, { content: 'line one\nline two\nline three' });
+
+    const versionsRes = await alice.get(`/api/canvas/${doc.id}/versions`);
+    const versionsBody = (await versionsRes.json()) as { versions: CanvasVersion[] };
+    const numbers = versionsBody.versions.map((version) => version.version_number);
+    assert.deepStrictEqual(numbers, [1, 2, 3], 'each edit gets a new number, no collisions');
+    assert.strictEqual(versionsBody.versions[2]!.content, 'line one\nline two\nline three');
+
+    const restored = await alice.post(
+      `/api/canvas/${doc.id}/restore/${versionsBody.versions[0]!.id}`,
+    );
+    assert.strictEqual(restored.status, 200);
+    const restoredBody = (await restored.json()) as { document: CanvasDoc };
+    assert.strictEqual(restoredBody.document.content, 'line one');
+
+    const afterRestore = (await (await alice.get(`/api/canvas/${doc.id}/versions`)).json()) as {
+      versions: CanvasVersion[];
+    };
+    assert.strictEqual(afterRestore.versions.length, 4, 'the restore is recorded as a version');
+    assert.match(String(afterRestore.versions[3]!.change_summary), /restored/i);
+
+    const foreign = await alice.post(`/api/canvas/${doc.id}/restore/${'missing-version'}`);
+    assert.strictEqual(foreign.status, 404);
+  });
+
+  it('diffs two versions', async () => {
+    const server = await testServer();
+    const alice = new CookieJar({ baseUrl: server.baseUrl, name: 'alice' });
+    await signup(server.baseUrl, alice, 'diff');
+
+    const doc = await createDocument(alice, {
+      title: 'Diff',
+      content: 'alpha\nbravo\ncharlie',
+    });
+    await alice.patch(`/api/canvas/${doc.id}`, { content: 'alpha\nbravo changed\ncharlie\ndelta' });
+
+    const versions = (await (await alice.get(`/api/canvas/${doc.id}/versions`)).json()) as {
+      versions: CanvasVersion[];
+    };
+    const from = versions.versions[0]!;
+    const to = versions.versions[1]!;
+
+    const diff = (await (
+      await alice.get(`/api/canvas/${doc.id}/diff?from=${from.id}&to=${to.id}`)
+    ).json()) as { diff: { added: string[]; removed: string[]; unchanged: string[] } };
+    assert.ok(diff.diff.added.includes('delta'));
+    assert.ok(diff.diff.removed.includes('bravo'));
+    assert.ok(diff.diff.unchanged.includes('alpha'));
+    assert.ok(diff.diff.unchanged.includes('charlie'));
+
+    const numeric = await alice.get(`/api/canvas/${doc.id}/diff?from=1&to=2`);
+    assert.strictEqual(numeric.status, 200, 'version numbers work as well as ids');
+
+    const missing = await alice.get(`/api/canvas/${doc.id}/diff?from=99&to=100`);
+    assert.strictEqual(missing.status, 400);
+  });
+
+  it('runs inline AI actions and document generators', async () => {
+    const server = await testServer();
+    const alice = new CookieJar({ baseUrl: server.baseUrl, name: 'alice' });
+    await signup(server.baseUrl, alice, 'ai');
+
+    const doc = await createDocument(alice, {
+      title: 'AI',
+      content: 'The quick brown fox jumps over the lazy dog. It was very fast.',
+    });
+
+    for (const action of ['rewrite', 'expand', 'shorten', 'fix_grammar', 'improve_clarity']) {
+      const res = await alice.post(`/api/canvas/${doc.id}/ai-action`, {
+        action,
+        selection: 'The quick brown fox',
+      });
+      assert.strictEqual(res.status, 200, `${action} should answer`);
+      const body = (await res.json()) as { result: string; action: string };
+      assert.strictEqual(body.action, action);
+      assert.ok(typeof body.result === 'string' && body.result.length > 0);
+    }
+
+    const tone = await alice.post(`/api/canvas/${doc.id}/ai-action`, {
+      action: 'change_tone',
+      selection: 'The quick brown fox',
+      tone: 'formal',
+    });
+    assert.strictEqual(tone.status, 200);
+
+    for (const action of ['outline', 'title', 'summary']) {
+      const res = await alice.post(`/api/canvas/${doc.id}/ai-action`, { action });
+      assert.strictEqual(res.status, 200, `${action} generator should answer`);
+    }
+
+    const bad = await alice.post(`/api/canvas/${doc.id}/ai-action`, { action: 'explode' });
+    assert.strictEqual(bad.status, 400);
+    const bob = new CookieJar({ baseUrl: server.baseUrl, name: 'bob' });
+    await signup(server.baseUrl, bob, 'ai');
+    assert.strictEqual(
+      (await bob.post(`/api/canvas/${doc.id}/ai-action`, { action: 'rewrite' })).status,
+      404,
+    );
+  });
+
+  it('exports Markdown, PDF and DOCX', async () => {
+    const server = await testServer();
+    const alice = new CookieJar({ baseUrl: server.baseUrl, name: 'alice' });
+    await signup(server.baseUrl, alice, 'export');
+
+    const doc = await createDocument(alice, {
+      title: 'Quarterly Report',
+      content: '# Quarterly Report\n\n- revenue up\n- churn down',
+    });
+
+    const md = await alice.get(`/api/canvas/${doc.id}/export?format=md`);
+    assert.strictEqual(md.status, 200);
+    assert.strictEqual(md.headers.get('content-type'), 'text/markdown; charset=utf-8');
+    assert.match(md.headers.get('content-disposition') ?? '', /Quarterly-Report\.md/);
+    assert.match(await md.text(), /revenue up/);
+
+    const pdf = await alice.get(`/api/canvas/${doc.id}/export?format=pdf`);
+    assert.strictEqual(pdf.status, 200);
+    assert.strictEqual(pdf.headers.get('content-type'), 'application/pdf');
+    const pdfBytes = new Uint8Array(await pdf.arrayBuffer());
+    assert.strictEqual(Buffer.from(pdfBytes.slice(0, 4)).toString('latin1'), '%PDF');
+
+    const docx = await alice.get(`/api/canvas/${doc.id}/export?format=docx`);
+    assert.strictEqual(docx.status, 200);
+    assert.match(
+      docx.headers.get('content-type') ?? '',
+      /wordprocessingml\.document/,
+    );
+    const docxBytes = new Uint8Array(await docx.arrayBuffer());
+    assert.strictEqual(Buffer.from(docxBytes.slice(0, 2)).toString('latin1'), 'PK');
+
+    const bad = await alice.get(`/api/canvas/${doc.id}/export?format=exe`);
+    assert.strictEqual(bad.status, 400);
+  });
+
+  it('validates input and requires authentication', async () => {
+    const server = await testServer();
+    assert.strictEqual((await fetch(`${server.baseUrl}/api/canvas`)).status, 401);
+    assert.strictEqual(
+      (
+        await fetch(`${server.baseUrl}/api/canvas`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ content: 'x' }),
+        })
+      ).status,
+      401,
     );
 
-    // Alice deletes her document
-    const deleted = await fetch(`${server.baseUrl}/api/canvas/${docId}`, {
-      method: 'DELETE',
-      headers: { ...authHeaders(jarA) },
-    });
-    assert.strictEqual(deleted.status, 204, 'delete should return 204');
+    const alice = new CookieJar({ baseUrl: server.baseUrl, name: 'alice' });
+    await signup(server.baseUrl, alice, 'validate');
 
-    // Alice's list is now empty
-    const listA2 = await fetch(`${server.baseUrl}/api/canvas`, {
-      headers: { ...authHeaders(jarA), Accept: 'application/json' },
-    });
-    const listA2Body = await listA2.json();
-    assert.strictEqual(listA2Body.documents.length, 0, 'Alice should have 0 documents after delete');
-
-    await server.close();
-  });
-
-  it('diff comparison between versions works', async () => {
-    process.env.DATABASE_PATH = uniqueDbPath();
-    process.env.BYOK_ENCRYPTION_KEY = BYOK_ENCRYPTION_KEY;
-    process.env.AI_PROVIDER = 'mock';
-
-    const server = await createTestServer();
-    const jar = new CookieJar({ baseUrl: server.baseUrl, name: 'A' });
-    await signup(server.baseUrl, jar, 'alice@example.com');
-
-    const created = await fetch(`${server.baseUrl}/api/canvas`, {
-      method: 'POST',
-      headers: { ...authHeaders(jar), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'Diff Test', content: 'line one\nline two\nline three' }),
-    });
-    const createdBody = await created.json();
-    const docId = createdBody.document.id;
-
-    // Update to create a second version
-    await fetch(`${server.baseUrl}/api/canvas/${docId}`, {
-      method: 'PATCH',
-      headers: { ...authHeaders(jar), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: 'line one\nline two modified\nline three\nline four' }),
-    });
-
-    const versionsRes = await fetch(`${server.baseUrl}/api/canvas/${docId}/versions`, {
-      headers: { ...authHeaders(jar), Accept: 'application/json' },
-    });
-    const versionsBody = await versionsRes.json();
-    assert.ok(versionsBody.versions.length >= 2, 'should have at least 2 versions');
-
-    const v1 = versionsBody.versions[0];
-    const v2 = versionsBody.versions[1];
-
-    const diffRes = await fetch(
-      `${server.baseUrl}/api/canvas/${docId}/diff?from=${v1.id}&to=${v2.id}`,
-      { headers: { ...authHeaders(jar), Accept: 'application/json' } }
+    assert.strictEqual((await alice.post('/api/canvas', { mode: 'slides' })).status, 400);
+    assert.strictEqual((await alice.post('/api/canvas', { title: 7 })).status, 400);
+    assert.strictEqual((await alice.post('/api/canvas', { content: 7 })).status, 400);
+    assert.strictEqual(
+      (await alice.post('/api/canvas', { content: 'x'.repeat(200_001) })).status,
+      400,
     );
-    assert.strictEqual(diffRes.status, 200);
-    const diffBody = await diffRes.json();
-    assert.ok(Array.isArray(diffBody.diff.added), 'diff should have added array');
-    assert.ok(Array.isArray(diffBody.diff.removed), 'diff should have removed array');
-    assert.ok(Array.isArray(diffBody.diff.unchanged), 'diff should have unchanged array');
 
-    await server.close();
-  });
-
-  it('AI action returns a result with deterministic fallback', async () => {
-    process.env.DATABASE_PATH = uniqueDbPath();
-    process.env.BYOK_ENCRYPTION_KEY = BYOK_ENCRYPTION_KEY;
-    process.env.AI_PROVIDER = 'mock';
-
-    const server = await createTestServer();
-    const jar = new CookieJar({ baseUrl: server.baseUrl, name: 'A' });
-    await signup(server.baseUrl, jar, 'alice@example.com');
-
-    const created = await fetch(`${server.baseUrl}/api/canvas`, {
-      method: 'POST',
-      headers: { ...authHeaders(jar), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'AI Test', content: 'The quick brown fox jumps over the lazy dog.' }),
-    });
-    const createdBody = await created.json();
-    const docId = createdBody.document.id;
-
-    // Run a rewrite action
-    const actionRes = await fetch(`${server.baseUrl}/api/canvas/${docId}/ai-action`, {
-      method: 'POST',
-      headers: { ...authHeaders(jar), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'rewrite', selection: 'The quick brown fox' }),
-    });
-    assert.strictEqual(actionRes.status, 200, 'ai-action should return 200');
-    const actionBody = await actionRes.json();
-    assert.strictEqual(actionBody.action, 'rewrite');
-    assert.ok(typeof actionBody.result === 'string' && actionBody.result.length > 0, 'should return a result string');
-
-    // Run a title generation action
-    const titleRes = await fetch(`${server.baseUrl}/api/canvas/${docId}/ai-action`, {
-      method: 'POST',
-      headers: { ...authHeaders(jar), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'title' }),
-    });
-    assert.strictEqual(titleRes.status, 200);
-
-    await server.close();
-  });
-
-  it('requires authentication for all routes', async () => {
-    process.env.DATABASE_PATH = uniqueDbPath();
-    process.env.BYOK_ENCRYPTION_KEY = BYOK_ENCRYPTION_KEY;
-    process.env.AI_PROVIDER = 'mock';
-
-    const server = await createTestServer();
-
-    const res = await fetch(`${server.baseUrl}/api/canvas`, {
-      headers: { Accept: 'application/json' },
-    });
-    assert.strictEqual(res.status, 401, 'list without auth should return 401');
-
-    await server.close();
+    const doc = await createDocument(alice, { title: 'Valid', content: 'ok' });
+    assert.strictEqual((await alice.patch(`/api/canvas/${doc.id}`, { content: 5 })).status, 400);
+    assert.strictEqual(
+      (await alice.patch(`/api/canvas/not-a-doc`, { content: 'x' })).status,
+      404,
+    );
+    assert.strictEqual((await alice.get('/api/canvas/not-a-doc')).status, 404);
   });
 });

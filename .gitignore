@@ -8,3 +8,8 @@ data/
 .env.local
 .DS_Store
 npm-debug.log*
+.node-version
+robots.txt
+daftar-lengkap-fitur-ai-chatbot.md
+.freebuff/
+.github/

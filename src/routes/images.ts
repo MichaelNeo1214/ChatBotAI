@@ -52,6 +52,7 @@ import {
   isVisionMode,
 } from '../services/images/types.ts';
 import { analyseImages } from '../services/images/vision.ts';
+import { recordActivity } from '../services/activity.ts';
 
 export const imagesRouter = Router();
 
@@ -154,6 +155,21 @@ imagesRouter.post('/generate', generateLimiter, async (req, res, next) => {
       body: bodyOf(req),
       headers: req.headers,
     });
+
+    // Activity Center (Section 19.2): a saved generation is real work that
+    // happened. A guest generation is saved nowhere and has no feed to write to.
+    if (req.userId !== undefined && outcome.saved) {
+      recordActivity({
+        userId: req.userId,
+        type: 'image_generation',
+        title: `Image generated: ${outcome.prompt.slice(0, 80)}`,
+        status: 'completed',
+        entityType: 'image',
+        entityId: outcome.images[0]?.id,
+        actionUrl: '/images',
+        metadata: { model: outcome.model, count: outcome.images.length },
+      });
+    }
 
     res.json({
       images: outcome.images,

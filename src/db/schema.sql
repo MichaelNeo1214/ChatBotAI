@@ -53,6 +53,19 @@ CREATE TABLE IF NOT EXISTS user_settings (
   chat_history_enabled  INTEGER NOT NULL DEFAULT 1,
   memory_enabled        INTEGER NOT NULL DEFAULT 1,
   temporary_chat_memory_read INTEGER NOT NULL DEFAULT 0,
+  -- Personalization (Section 8). Added by the ALTER TABLE migration in
+  -- src/db/index.ts for databases created before these columns existed.
+  preferred_language    TEXT NOT NULL DEFAULT 'en',
+  response_length       TEXT NOT NULL DEFAULT 'balanced',
+  response_style        TEXT NOT NULL DEFAULT 'balanced',
+  tone                  TEXT NOT NULL DEFAULT 'neutral',
+  coding_language       TEXT NOT NULL DEFAULT 'auto',
+  formatting            TEXT NOT NULL DEFAULT 'markdown',
+  custom_instructions   TEXT,
+  profile_display_name  TEXT,
+  profile_occupation    TEXT,
+  profile_location      TEXT,
+  profile_about         TEXT,
   created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
   updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
 );
@@ -102,6 +115,9 @@ CREATE TABLE IF NOT EXISTS conversations (
   assistant_id          TEXT REFERENCES assistants(id) ON DELETE SET NULL,
   title                 TEXT NOT NULL DEFAULT 'New chat',
   is_temporary          INTEGER NOT NULL DEFAULT 0,
+  -- Per-conversation Memory switch (Section 8): 0 means this thread neither
+  -- reads nor writes user_memories, independent of the account-wide switch.
+  memory_enabled        INTEGER NOT NULL DEFAULT 1,
   expires_at            TEXT,
   is_pinned             INTEGER NOT NULL DEFAULT 0,
   is_archived           INTEGER NOT NULL DEFAULT 0,
@@ -228,7 +244,8 @@ CREATE TABLE IF NOT EXISTS projects (
   custom_instructions   TEXT,
   is_favorite           INTEGER NOT NULL DEFAULT 0,
   is_archived           INTEGER NOT NULL DEFAULT 0,
-  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_projects_owner ON projects(owner_id);
@@ -279,6 +296,9 @@ CREATE TABLE IF NOT EXISTS assistants (
   category              TEXT DEFAULT 'general' CHECK (category IN ('coding', 'study', 'writing', 'data_analyst', 'research', 'business', 'general')),
   rating_avg            REAL DEFAULT 0,
   rating_count          INTEGER DEFAULT 0,
+  -- 1 for the seeded archetype templates (Section 9.3); they are copied into
+  -- an account on first library access and never treated as user-authored.
+  is_builtin            INTEGER NOT NULL DEFAULT 0,
   is_archived           INTEGER NOT NULL DEFAULT 0,
   created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
   updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
@@ -319,6 +339,13 @@ CREATE TABLE IF NOT EXISTS scheduled_tasks (
   max_retries           INTEGER NOT NULL DEFAULT 3,
   backoff_seconds       INTEGER NOT NULL DEFAULT 60,
   notification_channels TEXT NOT NULL DEFAULT '["in_app"]', -- JSON array
+  -- Section 7.2 task archetypes and the state an execution needs.
+  -- Added by the ALTER TABLE migration in src/db/index.ts for older files.
+  task_kind             TEXT NOT NULL DEFAULT 'reminder',
+  source_url            TEXT,
+  custom_interval_minutes INTEGER,
+  last_output           TEXT,
+  last_error            TEXT,
   created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
   updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
 );
@@ -340,6 +367,7 @@ CREATE TABLE IF NOT EXISTS task_executions (
   result_conversation_id TEXT REFERENCES conversations(id) ON DELETE SET NULL,
   error_message         TEXT,
   attempt_number        INTEGER NOT NULL DEFAULT 1,
+  scheduled_for         TEXT,
   created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
 );
 
@@ -679,6 +707,30 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_canvas_versions_document_number
   ON canvas_versions(document_id, version_number);
 
 -- ============================================================================
+-- Entity 34: voice_playback_history — Audio Playback History (Section 11.2)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS voice_playback_history (
+  id                    TEXT PRIMARY KEY,
+  user_id               TEXT REFERENCES users(id) ON DELETE CASCADE,
+  anonymous_id          TEXT,
+  conversation_id       TEXT REFERENCES conversations(id) ON DELETE SET NULL,
+  message_id            TEXT REFERENCES messages(id) ON DELETE SET NULL,
+  text                  TEXT NOT NULL,
+  voice                 TEXT NOT NULL DEFAULT 'alloy',
+  language              TEXT NOT NULL DEFAULT 'en',
+  speed                 REAL NOT NULL DEFAULT 1,
+  provider              TEXT NOT NULL,
+  model                 TEXT,
+  duration_ms           INTEGER NOT NULL DEFAULT 0,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  CHECK ((user_id IS NOT NULL AND anonymous_id IS NULL)
+      OR (user_id IS NULL AND anonymous_id IS NOT NULL))
+);
+
+CREATE INDEX IF NOT EXISTS idx_voice_playback_user ON voice_playback_history(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_voice_playback_anon ON voice_playback_history(anonymous_id, created_at DESC);
+
+-- ============================================================================
 -- Vector embeddings table (paired with knowledge_documents for RAG)
 -- ============================================================================
 CREATE TABLE IF NOT EXISTS knowledge_chunks (
@@ -729,3 +781,354 @@ CREATE TABLE IF NOT EXISTS research_steps (
 );
 
 CREATE INDEX IF NOT EXISTS idx_research_steps_session ON research_steps(session_id, step_index);
+
+-- ============================================================================
+-- Entity 40: notification_preferences — channel/category toggles, quiet hours
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS notification_preferences (
+  user_id               TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  in_app                INTEGER NOT NULL DEFAULT 1,
+  browser_push          INTEGER NOT NULL DEFAULT 0,
+  email                 INTEGER NOT NULL DEFAULT 0,
+  scheduled_task        INTEGER NOT NULL DEFAULT 1,
+  task_completed        INTEGER NOT NULL DEFAULT 1,
+  task_failed           INTEGER NOT NULL DEFAULT 1,
+  generation_complete   INTEGER NOT NULL DEFAULT 1,
+  file_processed        INTEGER NOT NULL DEFAULT 1,
+  project_shared        INTEGER NOT NULL DEFAULT 1,
+  security              INTEGER NOT NULL DEFAULT 1,
+  system                INTEGER NOT NULL DEFAULT 1,
+  maintenance           INTEGER NOT NULL DEFAULT 1,
+  quiet_hours_start     TEXT,
+  quiet_hours_end       TEXT,
+  quiet_hours_timezone  TEXT NOT NULL DEFAULT 'UTC',
+  updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+-- ============================================================================
+-- Entity 41: push_subscriptions — Web Push endpoints + delivery status
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id                    TEXT PRIMARY KEY,
+  user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  endpoint              TEXT NOT NULL UNIQUE,
+  p256dh                TEXT NOT NULL,
+  auth                  TEXT NOT NULL,
+  status                TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'expired', 'failed')),
+  failure_count         INTEGER NOT NULL DEFAULT 0,
+  last_error            TEXT,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions(user_id);
+
+-- ============================================================================
+-- Entity 42: activity_events — Activity Center feed (Section 19.2)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS activity_events (
+  id                    TEXT PRIMARY KEY,
+  user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type                  TEXT NOT NULL,
+  title                 TEXT NOT NULL,
+  status                TEXT NOT NULL DEFAULT 'completed' CHECK (status IN ('pending', 'processing', 'completed', 'failed')),
+  entity_type           TEXT,
+  entity_id             TEXT,
+  conversation_id       TEXT,
+  action_url            TEXT,
+  metadata              TEXT NOT NULL DEFAULT '{}', -- JSON
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_activity_events_user ON activity_events(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_activity_events_status ON activity_events(user_id, status);
+
+-- ============================================================================
+-- Entity 43: task_audit_log — Section 23.4 audit trail
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS task_audit_log (
+  id                    TEXT PRIMARY KEY,
+  user_id               TEXT,
+  task_id               TEXT,
+  action                TEXT NOT NULL,
+  detail                TEXT NOT NULL DEFAULT '{}', -- JSON
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_task_audit_log_task ON task_audit_log(task_id, created_at DESC);
+
+-- ============================================================================
+-- Entities 44–50: workspaces, folders, collections, global search, project log
+-- (Sections 10, 15 and 16)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS workspaces (
+  id                    TEXT PRIMARY KEY,
+  owner_id              TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name                  TEXT NOT NULL,
+  description           TEXT,
+  icon                  TEXT,
+  color                 TEXT,
+  custom_instructions   TEXT,
+  is_default            INTEGER NOT NULL DEFAULT 0,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_workspaces_owner ON workspaces(owner_id);
+
+CREATE TABLE IF NOT EXISTS workspace_members (
+  workspace_id          TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+  user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  role                  TEXT NOT NULL DEFAULT 'read_only' CHECK (role IN ('owner', 'editor', 'read_only')),
+  invited_by            TEXT REFERENCES users(id) ON DELETE SET NULL,
+  joined_at             TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  PRIMARY KEY (workspace_id, user_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_workspace_members_user ON workspace_members(user_id);
+
+CREATE TABLE IF NOT EXISTS project_folders (
+  id                    TEXT PRIMARY KEY,
+  workspace_id          TEXT REFERENCES workspaces(id) ON DELETE CASCADE,
+  user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name                  TEXT NOT NULL,
+  position              INTEGER NOT NULL DEFAULT 0,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_folders_user ON project_folders(user_id, position);
+
+CREATE TABLE IF NOT EXISTS collections (
+  id                    TEXT PRIMARY KEY,
+  user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name                  TEXT NOT NULL,
+  description           TEXT,
+  kind                  TEXT NOT NULL DEFAULT 'chat' CHECK (kind IN ('chat', 'document', 'mixed')),
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_collections_user ON collections(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS collection_items (
+  collection_id         TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+  item_id               TEXT NOT NULL,
+  item_type             TEXT NOT NULL DEFAULT 'conversation' CHECK (item_type IN ('conversation', 'document', 'file')),
+  added_at              TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  PRIMARY KEY (collection_id, item_id, item_type)
+);
+
+CREATE TABLE IF NOT EXISTS search_history (
+  id                    TEXT PRIMARY KEY,
+  user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  query                 TEXT NOT NULL,
+  scope                 TEXT NOT NULL DEFAULT 'all',
+  result_count          INTEGER NOT NULL DEFAULT 0,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_search_history_user ON search_history(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS project_activity_logs (
+  id                    TEXT PRIMARY KEY,
+  project_id            TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  user_id               TEXT REFERENCES users(id) ON DELETE SET NULL,
+  action                TEXT NOT NULL,
+  detail                TEXT NOT NULL DEFAULT '{}', -- JSON
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_project_activity_logs_project ON project_activity_logs(project_id, created_at DESC);
+
+-- ============================================================================
+-- Entities 51–57: assistant library, agent runs, sandbox, tool history
+-- (Sections 9, 13, 14 and 23.3)
+-- ============================================================================
+
+-- Entity 51: assistant_favorites — starred assistants per account
+CREATE TABLE IF NOT EXISTS assistant_favorites (
+  assistant_id          TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  PRIMARY KEY (assistant_id, user_id)
+);
+
+-- Entity 52: assistant_ratings — one rating per account and assistant
+CREATE TABLE IF NOT EXISTS assistant_ratings (
+  assistant_id          TEXT NOT NULL REFERENCES assistants(id) ON DELETE CASCADE,
+  user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  rating                INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  feedback              TEXT,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  PRIMARY KEY (assistant_id, user_id)
+);
+
+-- Entity 53: agent_runs — one multi-step agent execution
+CREATE TABLE IF NOT EXISTS agent_runs (
+  id                    TEXT PRIMARY KEY,
+  user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  conversation_id       TEXT REFERENCES conversations(id) ON DELETE SET NULL,
+  assistant_id          TEXT REFERENCES assistants(id) ON DELETE SET NULL,
+  goal                  TEXT NOT NULL,
+  status                TEXT NOT NULL DEFAULT 'planning'
+                        CHECK (status IN ('planning', 'running', 'awaiting_approval', 'completed', 'failed', 'cancelled')),
+  plan                  TEXT NOT NULL DEFAULT '[]', -- JSON array
+  memory                TEXT NOT NULL DEFAULT '[]', -- JSON array
+  max_steps             INTEGER NOT NULL DEFAULT 8,
+  step_count            INTEGER NOT NULL DEFAULT 0,
+  error                 TEXT,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  completed_at          TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_runs_user ON agent_runs(user_id, created_at DESC);
+
+-- Entity 54: agent_steps — the ordered execution log of one run
+CREATE TABLE IF NOT EXISTS agent_steps (
+  id                    TEXT PRIMARY KEY,
+  run_id                TEXT NOT NULL REFERENCES agent_runs(id) ON DELETE CASCADE,
+  position              INTEGER NOT NULL,
+  kind                  TEXT NOT NULL DEFAULT 'tool'
+                        CHECK (kind IN ('plan', 'tool', 'approval', 'answer', 'error')),
+  tool_key              TEXT,
+  title                 TEXT NOT NULL,
+  input                 TEXT NOT NULL DEFAULT '{}', -- JSON
+  output                TEXT NOT NULL DEFAULT '{}', -- JSON
+  status                TEXT NOT NULL DEFAULT 'pending'
+                        CHECK (status IN ('pending', 'running', 'awaiting_approval', 'completed', 'failed', 'skipped', 'rejected')),
+  error                 TEXT,
+  started_at            TEXT,
+  finished_at           TEXT,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  UNIQUE (run_id, position)
+);
+
+CREATE INDEX IF NOT EXISTS idx_agent_steps_run ON agent_steps(run_id, position);
+
+-- Entity 55: sandbox_runs — one isolated code interpreter execution
+CREATE TABLE IF NOT EXISTS sandbox_runs (
+  id                    TEXT PRIMARY KEY,
+  user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  language              TEXT NOT NULL DEFAULT 'python',
+  code                  TEXT NOT NULL,
+  status                TEXT NOT NULL DEFAULT 'queued'
+                        CHECK (status IN ('queued', 'running', 'completed', 'failed', 'timeout', 'unavailable')),
+  stdout                TEXT NOT NULL DEFAULT '',
+  stderr                TEXT NOT NULL DEFAULT '',
+  exit_code             INTEGER,
+  duration_ms           INTEGER NOT NULL DEFAULT 0,
+  error                 TEXT,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_sandbox_runs_user ON sandbox_runs(user_id, created_at DESC);
+
+-- Entity 56: sandbox_artifacts — files a sandbox run produced
+CREATE TABLE IF NOT EXISTS sandbox_artifacts (
+  id                    TEXT PRIMARY KEY,
+  run_id                TEXT NOT NULL REFERENCES sandbox_runs(id) ON DELETE CASCADE,
+  filename              TEXT NOT NULL,
+  mime_type             TEXT NOT NULL,
+  size_bytes            INTEGER NOT NULL,
+  content_base64        TEXT NOT NULL,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_sandbox_artifacts_run ON sandbox_artifacts(run_id);
+
+-- Entity 57: tool_invocations — Section 14.2 tool execution history
+CREATE TABLE IF NOT EXISTS tool_invocations (
+  id                    TEXT PRIMARY KEY,
+  user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  conversation_id       TEXT REFERENCES conversations(id) ON DELETE SET NULL,
+  tool_key              TEXT NOT NULL,
+  status                TEXT NOT NULL DEFAULT 'ok' CHECK (status IN ('ok', 'error', 'cancelled')),
+  input                 TEXT NOT NULL DEFAULT '{}', -- JSON
+  output                TEXT NOT NULL DEFAULT '{}', -- JSON
+  error                 TEXT,
+  duration_ms           INTEGER NOT NULL DEFAULT 0,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_tool_invocations_user ON tool_invocations(user_id, created_at DESC);
+
+-- ============================================================================
+-- Entities 58–65: integrations, feedback reports, suggestions, changelog
+-- (Sections 18, 20 and 21)
+-- ============================================================================
+
+-- Entity 58: user_integrations — one connection per provider and account.
+-- Every secret column holds AES-256-GCM ciphertext; plaintext never leaves RAM.
+CREATE TABLE IF NOT EXISTS user_integrations (
+  id                    TEXT PRIMARY KEY,
+  user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  provider              TEXT NOT NULL,
+  auth_type             TEXT NOT NULL DEFAULT 'oauth2'
+                        CHECK (auth_type IN ('oauth2', 'api_key', 'webhook', 'none')),
+  account_label         TEXT,
+  status                TEXT NOT NULL DEFAULT 'connected'
+                        CHECK (status IN ('connected', 'pending', 'error', 'revoked')),
+  scopes                TEXT NOT NULL DEFAULT '[]', -- JSON array of granted scopes
+  allowed_resources     TEXT NOT NULL DEFAULT '[]', -- JSON array of resource ids/names
+  config                TEXT NOT NULL DEFAULT '{}', -- JSON non-secret settings (base URL, channel...)
+  encrypted_access_token TEXT,
+  encrypted_refresh_token TEXT,
+  encrypted_credentials TEXT, -- JSON blob, encrypted: API key / webhook secret / headers
+  token_expires_at      TEXT,
+  last_sync_at          TEXT,
+  last_refresh_at       TEXT,
+  last_error            TEXT,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  UNIQUE (user_id, provider)
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_integrations_user ON user_integrations(user_id);
+
+-- Entity 59: integration_logs — audit trail for every connection action
+CREATE TABLE IF NOT EXISTS integration_logs (
+  id                    TEXT PRIMARY KEY,
+  integration_id        TEXT NOT NULL REFERENCES user_integrations(id) ON DELETE CASCADE,
+  user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  action                TEXT NOT NULL,
+  status                TEXT NOT NULL DEFAULT 'ok' CHECK (status IN ('ok', 'error')),
+  detail                TEXT NOT NULL DEFAULT '{}', -- JSON, never credentials
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_integration_logs_integration
+  ON integration_logs(integration_id, created_at DESC);
+
+-- Entity 60: suggestions — bug / feature request portal
+CREATE TABLE IF NOT EXISTS suggestions (
+  id                    TEXT PRIMARY KEY,
+  user_id               TEXT REFERENCES users(id) ON DELETE SET NULL,
+  type                  TEXT NOT NULL DEFAULT 'feature'
+                        CHECK (type IN ('bug', 'feature', 'improvement')),
+  title                 TEXT NOT NULL,
+  body                  TEXT NOT NULL DEFAULT '',
+  status                TEXT NOT NULL DEFAULT 'open'
+                        CHECK (status IN ('open', 'planned', 'in_progress', 'done', 'declined')),
+  upvote_count          INTEGER NOT NULL DEFAULT 0,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_suggestions_status ON suggestions(status, upvote_count DESC);
+
+-- Entity 61: suggestion_votes — one vote per account and suggestion
+CREATE TABLE IF NOT EXISTS suggestion_votes (
+  suggestion_id         TEXT NOT NULL REFERENCES suggestions(id) ON DELETE CASCADE,
+  user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  PRIMARY KEY (suggestion_id, user_id)
+);
+
+-- Entity 62: changelog_views — what release an account has already seen
+CREATE TABLE IF NOT EXISTS changelog_views (
+  user_id               TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  last_seen_version     TEXT NOT NULL,
+  seen_at               TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);

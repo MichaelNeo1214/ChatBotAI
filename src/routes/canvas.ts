@@ -134,6 +134,20 @@ canvasRouter.patch('/:id', CANVAS_LIMITER, (req, res, next) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const { title, mode, language, content } = body;
 
+    // A wrong type is a client error, not a silent no-op that later reads as
+    // "document not found".
+    if (title !== undefined && typeof title !== 'string') {
+      throw badRequest('"title" must be a string');
+    }
+    if (mode !== undefined && !['richtext', 'markdown', 'code'].includes(mode as string)) {
+      throw badRequest('"mode" must be "richtext", "markdown" or "code"');
+    }
+    if (language !== undefined && typeof language !== 'string') {
+      throw badRequest('"language" must be a string');
+    }
+    if (content !== undefined && typeof content !== 'string') {
+      throw badRequest('"content" must be a string');
+    }
     if (typeof content === 'string' && content.length > MAX_CONTENT_LENGTH) {
       throw badRequest(`"content" must be at most ${MAX_CONTENT_LENGTH} characters`);
     }

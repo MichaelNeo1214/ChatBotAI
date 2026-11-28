@@ -1,288 +1,582 @@
 /**
- * Persistent Memory System (Section 8) — backend route tests.
+ * Persistent Memory System & Personalization (Section 8) — backend tests.
  *
- * Covers: CRUD, category filtering, keyword search, expiration filtering,
- * pending-approval workflow, conflict detection, Temporary Chat isolation is
- * enforced at the route layer (caller must not pass temporary conversations),
- * strict cross-user 404 isolation, and history-delete independence.
+ * Covers CRUD, category filtering, keyword search, expiry, the pending
+ * approval workflow, conflict detection with keep/replace/merge resolution,
+ * Temporary Chat isolation, per-conversation and account switches, chat
+ * integration (`memoriesUsed` indicator + auto-detected candidates), strict
+ * cross-user isolation, and independence from chat history.
+ *
+ * Each test signs up its own users, so a shared database file between tests in
+ * this process cannot leak rows between them.
  */
 
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
-import { createTestServer, uniqueDbPath, CookieJar } from './helpers.ts';
+import fs from 'node:fs';
+import path from 'node:path';
+import { after, describe, it } from 'node:test';
+import { createTestServer, uniqueDbPath, CookieJar, payloadsOf, readSse } from './helpers.ts';
 
-const BYOK_ENCRYPTION_KEY = Buffer.from(
-  'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', // 44 chars = 32 bytes base64
-  'base64'
+process.env.DATABASE_PATH = uniqueDbPath();
+process.env.AI_PROVIDER = 'mock';
+process.env.BYOK_ENCRYPTION_KEY = Buffer.from(
+  'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+  'base64',
 ).toString('base64');
+process.env.CHAT_RATE_LIMIT_PER_OWNER = '1000';
+process.env.CHAT_RATE_LIMIT_PER_IP = '1000';
+process.env.PLATFORM_FREE_DAILY_MESSAGE_CAP = '1000';
 
-function authHeaders(jar: CookieJar): Record<string, string> {
-  const cookie = jar.cookies.get('cbai_session') ?? '';
-  return { Cookie: cookie };
+let emailCounter = 0;
+function nextEmail(prefix: string): string {
+  emailCounter += 1;
+  return `${prefix}${emailCounter}@example.com`;
 }
 
-async function signup(serverBaseUrl: string, jar: CookieJar, email: string): Promise<void> {
-  const res = await fetch(`${serverBaseUrl}/api/auth/signup`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, name: 'Test User', password: 'password123' }),
+/**
+ * Every server this file starts is closed once the file finishes.
+ * Leaving one listening keeps `node --test` alive forever after the assertions
+ * pass, which is how a green suite turns into a hung run.
+ */
+const openServers: Array<{ close(): Promise<void> }> = [];
+
+async function testServer() {
+  const server = await createTestServer();
+  openServers.push(server);
+  return server;
+}
+
+after(async () => {
+  await Promise.all(openServers.map((server) => server.close()));
+});
+
+async function signup(
+  baseUrl: string,
+  jar: CookieJar,
+  prefix = 'memory',
+): Promise<{ id: string; email: string }> {
+  const email = nextEmail(prefix);
+  const res = await jar.post('/api/auth/signup', {
+    email,
+    name: 'Memory Tester',
+    password: 'password123',
   });
   assert.strictEqual(res.status, 201, 'signup should succeed');
-  const setCookie = res.headers.get('set-cookie') ?? '';
-  const match = setCookie.match(/cbai_session=([^;]+)/);
-  assert.ok(match, 'session cookie should be set');
-  jar.cookies.set('cbai_session', match[1]!);
+  const body = (await res.json()) as { user: { id: string; email: string } };
+  return body.user;
 }
 
 async function createMemory(
-  serverBaseUrl: string,
   jar: CookieJar,
-  body: Record<string, unknown>
-): Promise<{ status: number; body: unknown }> {
-  const res = await fetch(`${serverBaseUrl}/api/memories`, {
-    method: 'POST',
-    headers: { ...authHeaders(jar), 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  return { status: res.status, body: await res.json() };
+  body: Record<string, unknown>,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const res = await jar.post('/api/memories', body);
+  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+}
+
+interface ApiMemory {
+  id: string;
+  category: string;
+  content: string;
+  approval_status: 'approved' | 'pending';
+  expires_at: string | null;
+}
+
+function memoriesOf(body: Record<string, unknown>): ApiMemory[] {
+  return (body['memories'] as ApiMemory[] | undefined) ?? [];
 }
 
 describe('Memory CRUD (Section 8)', () => {
-  it('creates, lists, updates and deletes a memory with user isolation', async () => {
-    process.env.DATABASE_PATH = uniqueDbPath();
-    process.env.BYOK_ENCRYPTION_KEY = BYOK_ENCRYPTION_KEY;
-    process.env.AI_PROVIDER = 'mock';
+  it('creates, lists, filters, searches, updates and deletes with user isolation', async () => {
+    const server = await testServer();
+    const alice = new CookieJar({ baseUrl: server.baseUrl, name: 'alice' });
+    const bob = new CookieJar({ baseUrl: server.baseUrl, name: 'bob' });
+    await signup(server.baseUrl, alice, 'alice');
+    await signup(server.baseUrl, bob, 'bob');
 
-    const server = await createTestServer();
-    const jarA = new CookieJar({ baseUrl: server.baseUrl, name: 'A' });
-    const jarB = new CookieJar({ baseUrl: server.baseUrl, name: 'B' });
-
-    await signup(server.baseUrl, jarA, 'alice@example.com');
-    await signup(server.baseUrl, jarB, 'bob@example.com');
-
-    // Alice creates a memory
-    const created = await createMemory(server.baseUrl, jarA, {
+    const created = await createMemory(alice, {
       category: 'preferences',
-      content: 'Alice prefers concise answers',
+      content: 'Prefers concise answers',
       approvalStatus: 'approved',
     });
-    assert.strictEqual(created.status, 201, 'create should return 201');
-    const memoryId = (created.body as { memory: { id: string } }).memory.id;
+    assert.strictEqual(created.status, 201);
+    const memory = created.body['memory'] as ApiMemory;
 
-    // Alice lists her memories
-    const listA = await fetch(`${server.baseUrl}/api/memories`, {
-      headers: { ...authHeaders(jarA), Accept: 'application/json' },
-    });
-    assert.strictEqual(listA.status, 200);
-    const listBody = await listA.json();
-    assert.strictEqual(listBody.memories.length, 1, 'Alice should have 1 memory');
-    assert.strictEqual(listBody.memories[0].content, 'Alice prefers concise answers');
+    const list = await alice.get('/api/memories');
+    assert.strictEqual(list.status, 200);
+    const listBody = (await list.json()) as Record<string, unknown>;
+    assert.strictEqual(memoriesOf(listBody).length, 1);
+    assert.strictEqual(memoriesOf(listBody)[0]!.content, 'Prefers concise answers');
 
-    // Bob lists his memories — should be empty (cross-user isolation)
-    const listB = await fetch(`${server.baseUrl}/api/memories`, {
-      headers: { ...authHeaders(jarB), Accept: 'application/json' },
-    });
-    assert.strictEqual(listB.status, 200);
-    const listBBody = await listB.json();
-    assert.strictEqual(listBBody.memories.length, 0, 'Bob should have 0 memories');
+    const bobList = (await (await bob.get('/api/memories')).json()) as Record<string, unknown>;
+    assert.strictEqual(memoriesOf(bobList).length, 0, 'Bob must not see Alice memories');
 
-    // Alice updates her memory
-    const updated = await fetch(`${server.baseUrl}/api/memories/${memoryId}`, {
-      method: 'PATCH',
-      headers: { ...authHeaders(jarA), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: 'Alice prefers detailed answers' }),
-    });
-    assert.strictEqual(updated.status, 200, 'update should return 200');
-
-    // Bob tries to update Alice's memory — 404
-    const bobUpdate = await fetch(`${server.baseUrl}/api/memories/${memoryId}`, {
-      method: 'PATCH',
-      headers: { ...authHeaders(jarB), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: 'hacked' }),
-    });
-    assert.strictEqual(bobUpdate.status, 404, 'Bob should get 404 for Alice memory');
-
-    // Alice deletes her memory
-    const deleted = await fetch(`${server.baseUrl}/api/memories/${memoryId}`, {
-      method: 'DELETE',
-      headers: { ...authHeaders(jarA) },
-    });
-    assert.strictEqual(deleted.status, 204, 'delete should return 204');
-
-    // Alice's list is now empty
-    const listA2 = await fetch(`${server.baseUrl}/api/memories`, {
-      headers: { ...authHeaders(jarA), Accept: 'application/json' },
-    });
-    const listA2Body = await listA2.json();
-    assert.strictEqual(listA2Body.memories.length, 0, 'Alice should have 0 memories after delete');
-
-    await server.close();
-  });
-
-  it('filters by category and search', async () => {
-    process.env.DATABASE_PATH = uniqueDbPath();
-    process.env.BYOK_ENCRYPTION_KEY = BYOK_ENCRYPTION_KEY;
-    process.env.AI_PROVIDER = 'mock';
-
-    const server = await createTestServer();
-    const jar = new CookieJar({ baseUrl: server.baseUrl, name: 'A' });
-    await signup(server.baseUrl, jar, 'alice@example.com');
-
-    await createMemory(server.baseUrl, jar, {
-      category: 'preferences',
-      content: 'prefers dark mode',
-      approvalStatus: 'approved',
-    });
-    await createMemory(server.baseUrl, jar, {
+    const projects = await createMemory(alice, {
       category: 'projects',
-      content: 'working on the chatbot project',
+      content: 'Building a chat application',
       approvalStatus: 'approved',
     });
+    assert.strictEqual(projects.status, 201);
 
-    // Filter by category
-    const byCat = await fetch(`${server.baseUrl}/api/memories?category=projects`, {
-      headers: { ...authHeaders(jar), Accept: 'application/json' },
+    const byCategory = (await (
+      await alice.get('/api/memories?category=projects')
+    ).json()) as Record<string, unknown>;
+    assert.strictEqual(memoriesOf(byCategory).length, 1);
+    assert.strictEqual(memoriesOf(byCategory)[0]!.category, 'projects');
+
+    const bySearch = (await (
+      await alice.get('/api/memories?search=concise')
+    ).json()) as Record<string, unknown>;
+    assert.strictEqual(memoriesOf(bySearch).length, 1);
+    assert.strictEqual(memoriesOf(bySearch)[0]!.id, memory.id);
+
+    const patched = await alice.patch(`/api/memories/${memory.id}`, {
+      content: 'Prefers detailed answers',
     });
-    const byCatBody = await byCat.json();
-    assert.strictEqual(byCatBody.memories.length, 1, 'should have 1 project memory');
-    assert.strictEqual(byCatBody.memories[0].category, 'projects');
+    assert.strictEqual(patched.status, 200);
+    const patchedBody = (await patched.json()) as { memory: ApiMemory };
+    assert.strictEqual(patchedBody.memory.content, 'Prefers detailed answers');
 
-    // Search by keyword
-    const bySearch = await fetch(`${server.baseUrl}/api/memories?search=dark`, {
-      headers: { ...authHeaders(jar), Accept: 'application/json' },
-    });
-    const bySearchBody = await bySearch.json();
-    assert.strictEqual(bySearchBody.memories.length, 1, 'should find 1 memory matching "dark"');
+    const bobPatch = await bob.patch(`/api/memories/${memory.id}`, { content: 'hijacked' });
+    assert.strictEqual(bobPatch.status, 404, 'cross-user update must 404');
+    const bobDelete = await bob.delete(`/api/memories/${memory.id}`);
+    assert.strictEqual(bobDelete.status, 404, 'cross-user delete must 404');
 
-    await server.close();
+    const deleted = await alice.delete(`/api/memories/${memory.id}`);
+    assert.strictEqual(deleted.status, 204);
+    const after = (await (await alice.get('/api/memories')).json()) as Record<string, unknown>;
+    assert.strictEqual(memoriesOf(after).length, 1, 'the other memory survives');
   });
 
-  it('supports pending approval workflow', async () => {
-    process.env.DATABASE_PATH = uniqueDbPath();
-    process.env.BYOK_ENCRYPTION_KEY = BYOK_ENCRYPTION_KEY;
-    process.env.AI_PROVIDER = 'mock';
+  it('supports the pending approval workflow: approve, reject, and candidate extraction', async () => {
+    const server = await testServer();
+    const alice = new CookieJar({ baseUrl: server.baseUrl, name: 'alice' });
+    await signup(server.baseUrl, alice, 'approval');
 
-    const server = await createTestServer();
-    const jar = new CookieJar({ baseUrl: server.baseUrl, name: 'A' });
-    await signup(server.baseUrl, jar, 'alice@example.com');
-
-    // Create a pending memory
-    const created = await createMemory(server.baseUrl, jar, {
+    const pending = await createMemory(alice, {
       category: 'general',
-      content: 'a pending memory candidate',
+      content: 'Works as a data analyst',
       approvalStatus: 'pending',
     });
-    assert.strictEqual(created.status, 201);
+    assert.strictEqual(pending.status, 201);
+    const memory = pending.body['memory'] as ApiMemory;
+    assert.strictEqual(memory.approval_status, 'pending');
 
-    // List with approvalStatus=pending
-    const pending = await fetch(`${server.baseUrl}/api/memories?approvalStatus=pending`, {
-      headers: { ...authHeaders(jar), Accept: 'application/json' },
+    const pendingList = (await (
+      await alice.get('/api/memories?approvalStatus=pending')
+    ).json()) as Record<string, unknown>;
+    assert.strictEqual(memoriesOf(pendingList).length, 1);
+
+    const approvedList = (await (
+      await alice.get('/api/memories')
+    ).json()) as Record<string, unknown>;
+    assert.strictEqual(memoriesOf(approvedList).length, 0, 'pending is not approved');
+
+    // A candidate the detector finds in a chat turn is pending too.
+    const extract = await alice.post('/api/memories/extract', {
+      text: 'I am learning Rust and I prefer short answers.',
     });
-    const pendingBody = await pending.json();
-    assert.strictEqual(pendingBody.memories.length, 1, 'should have 1 pending memory');
+    assert.strictEqual(extract.status, 201);
+    const extractBody = (await extract.json()) as { created: ApiMemory[] };
+    assert.ok(extractBody.created.length >= 1, 'should detect at least one fact');
+    assert.strictEqual(extractBody.created[0]!.approval_status, 'pending');
 
-    // List with approvalStatus=approved (default) — should not include pending
-    const approved = await fetch(`${server.baseUrl}/api/memories`, {
-      headers: { ...authHeaders(jar), Accept: 'application/json' },
+    const approve = await alice.post(`/api/memories/${memory.id}/approve`);
+    assert.strictEqual(approve.status, 200);
+    const approveBody = (await approve.json()) as { memory: ApiMemory; conflicts: ApiMemory[] };
+    assert.strictEqual(approveBody.memory.approval_status, 'approved');
+    assert.ok(Array.isArray(approveBody.conflicts));
+
+    const second = await createMemory(alice, {
+      category: 'work',
+      content: 'Prefers async standups',
+      approvalStatus: 'pending',
     });
-    const approvedBody = await approved.json();
-    assert.strictEqual(approvedBody.memories.length, 0, 'should have 0 approved memories');
-
-    await server.close();
+    const secondId = (second.body['memory'] as ApiMemory).id;
+    const reject = await alice.post(`/api/memories/${secondId}/reject`);
+    assert.strictEqual(reject.status, 200);
+    const rejected = await alice.get(`/api/memories/${secondId}`);
+    assert.strictEqual(rejected.status, 404, 'rejected candidate is gone');
   });
 
-  it('detects conflicting memories', async () => {
-    process.env.DATABASE_PATH = uniqueDbPath();
-    process.env.BYOK_ENCRYPTION_KEY = BYOK_ENCRYPTION_KEY;
-    process.env.AI_PROVIDER = 'mock';
+  it('detects conflicts with both versions and resolves keep/replace/merge', async () => {
+    const server = await testServer();
+    const alice = new CookieJar({ baseUrl: server.baseUrl, name: 'alice' });
+    await signup(server.baseUrl, alice, 'conflict');
 
-    const server = await createTestServer();
-    const jar = new CookieJar({ baseUrl: server.baseUrl, name: 'A' });
-    await signup(server.baseUrl, jar, 'alice@example.com');
-
-    // Create an existing approved memory
-    await createMemory(server.baseUrl, jar, {
+    const first = await createMemory(alice, {
       category: 'preferences',
-      content: 'the user likes dark mode and concise answers',
+      content: 'Prefers very short answers',
+      approvalStatus: 'approved',
+    });
+    const firstId = (first.body['memory'] as ApiMemory).id;
+
+    const second = await createMemory(alice, {
+      category: 'preferences',
+      content: 'Prefers short answers in Indonesian',
+      approvalStatus: 'approved',
+    });
+    const secondBody = second.body as { memory: ApiMemory; conflicts: ApiMemory[] };
+    assert.ok(secondBody.conflicts.length >= 1, 'create reports the conflicting version');
+    assert.ok(
+      secondBody.conflicts.some((conflict) => conflict.id === firstId),
+      'both versions are returned',
+    );
+
+    const conflicts = (await (await alice.get('/api/memories/conflicts')).json()) as {
+      conflicts: Array<{ memory: ApiMemory; conflict: ApiMemory }>;
+    };
+    assert.ok(conflicts.conflicts.length >= 1, 'GET /conflicts lists the pair');
+
+    // keep_existing: the named memory is removed, the other survives.
+    const keep = await alice.post(`/api/memories/${secondBody.memory.id}/resolve`, {
+      strategy: 'keep_existing',
+      conflictId: firstId,
+    });
+    assert.strictEqual(keep.status, 200);
+    assert.strictEqual((await alice.get(`/api/memories/${secondBody.memory.id}`)).status, 404);
+    assert.strictEqual((await alice.get(`/api/memories/${firstId}`)).status, 200);
+
+    // replace: the newer version wins and the old one is deleted.
+    const third = await createMemory(alice, {
+      category: 'preferences',
+      content: 'Prefers very short answers please',
+      approvalStatus: 'pending',
+    });
+    const thirdId = (third.body['memory'] as ApiMemory).id;
+    const replace = await alice.post(`/api/memories/${thirdId}/resolve`, {
+      strategy: 'replace',
+      conflictId: firstId,
+    });
+    assert.strictEqual(replace.status, 200);
+    assert.strictEqual((await alice.get(`/api/memories/${firstId}`)).status, 404);
+    const replaced = (await (await alice.get(`/api/memories/${thirdId}`)).json()) as {
+      memory: ApiMemory;
+    };
+    assert.strictEqual(replaced.memory.approval_status, 'approved');
+
+    // merge: both statements are kept in one memory.
+    const fourth = await createMemory(alice, {
+      category: 'preferences',
+      content: 'Likes numbered lists',
+      approvalStatus: 'approved',
+    });
+    const fourthId = (fourth.body['memory'] as ApiMemory).id;
+    const fifth = await createMemory(alice, {
+      category: 'preferences',
+      content: 'Likes numbered lists and tables',
+      approvalStatus: 'pending',
+    });
+    const fifthId = (fifth.body['memory'] as ApiMemory).id;
+    const merge = await alice.post(`/api/memories/${fifthId}/resolve`, {
+      strategy: 'merge',
+      conflictId: fourthId,
+      content: 'Likes numbered lists and tables in answers',
+    });
+    assert.strictEqual(merge.status, 200);
+    const merged = (await (await alice.get(`/api/memories/${fifthId}`)).json()) as {
+      memory: ApiMemory;
+    };
+    assert.match(merged.memory.content, /tables/);
+    assert.strictEqual(merged.memory.approval_status, 'approved');
+    assert.strictEqual((await alice.get(`/api/memories/${fourthId}`)).status, 404);
+  });
+
+  it('filters expired memories and purges them', async () => {
+    const server = await testServer();
+    const alice = new CookieJar({ baseUrl: server.baseUrl, name: 'alice' });
+    await signup(server.baseUrl, alice, 'expiry');
+
+    const expired = await createMemory(alice, {
+      category: 'general',
+      content: 'An old fact that has expired',
+      approvalStatus: 'approved',
+      expiresAt: '2000-01-01T00:00:00.000Z',
+    });
+    assert.strictEqual(expired.status, 201);
+    const future = await createMemory(alice, {
+      category: 'general',
+      content: 'A fact that is still valid',
+      approvalStatus: 'approved',
+      expiresAt: '2999-01-01T00:00:00.000Z',
+    });
+    assert.strictEqual(future.status, 201);
+
+    const visible = (await (await alice.get('/api/memories')).json()) as Record<string, unknown>;
+    assert.strictEqual(memoriesOf(visible).length, 1, 'expired memory is hidden by default');
+    assert.strictEqual(memoriesOf(visible)[0]!.content, 'A fact that is still valid');
+
+    const all = (await (
+      await alice.get('/api/memories?includeExpired=true')
+    ).json()) as Record<string, unknown>;
+    assert.strictEqual(memoriesOf(all).length, 2);
+
+    const purge = await alice.post('/api/memories/purge-expired');
+    assert.strictEqual(purge.status, 200);
+    const purgeBody = (await purge.json()) as { purged: number };
+    assert.ok(purgeBody.purged >= 1);
+
+    const remaining = (await (
+      await alice.get('/api/memories?includeExpired=true')
+    ).json()) as Record<string, unknown>;
+    assert.strictEqual(memoriesOf(remaining).length, 1);
+  });
+
+  it('injects approved memories into chat and reports memoriesUsed', async () => {
+    const server = await testServer();
+    const alice = new CookieJar({ baseUrl: server.baseUrl, name: 'alice' });
+    await signup(server.baseUrl, alice, 'chat');
+
+    await createMemory(alice, {
+      category: 'preferences',
+      content: 'Prefers answers in Bahasa Indonesia',
       approvalStatus: 'approved',
     });
 
-    // Create a candidate that overlaps significantly — should surface conflicts
-    const created = await createMemory(server.baseUrl, jar, {
-      category: 'preferences',
-      content: 'the user prefers dark mode and brief responses',
-      approvalStatus: 'pending',
-    });
-    assert.strictEqual(created.status, 201);
-    const body = created.body as { conflicts: unknown[] };
-    assert.ok(Array.isArray(body.conflicts), 'should return conflicts array');
-    assert.ok(body.conflicts.length > 0, 'should detect at least one conflict');
+    const res = await alice.post('/api/chat', { message: 'Hello there' });
+    assert.strictEqual(res.status, 200);
+    const events = await readSse(res);
+    const meta = payloadsOf<{ memoriesUsed: Array<{ content: string }>; memoryAllowed: boolean }>(
+      events,
+      'meta',
+    )[0];
+    assert.ok(meta, 'meta event should arrive');
+    assert.strictEqual(meta!.memoryAllowed, true);
+    assert.strictEqual(meta!.memoriesUsed.length, 1);
+    assert.match(meta!.memoriesUsed[0]!.content, /Bahasa Indonesia/);
 
-    await server.close();
+    const done = payloadsOf<{ memoriesUsed: unknown[] }>(events, 'done')[0];
+    assert.ok(done, 'done event should arrive');
+    assert.strictEqual(done!.memoriesUsed.length, 1, 'done repeats the indicator');
   });
 
-  it('requires authentication for all routes', async () => {
-    process.env.DATABASE_PATH = uniqueDbPath();
-    process.env.BYOK_ENCRYPTION_KEY = BYOK_ENCRYPTION_KEY;
-    process.env.AI_PROVIDER = 'mock';
+  it('creates pending candidates from a chat turn, but only when memory is allowed', async () => {
+    const server = await testServer();
+    const alice = new CookieJar({ baseUrl: server.baseUrl, name: 'alice' });
+    await signup(server.baseUrl, alice, 'candidates');
 
-    const server = await createTestServer();
-
-    // No auth — should get 401
-    const res = await fetch(`${server.baseUrl}/api/memories`, {
-      headers: { Accept: 'application/json' },
+    const res = await alice.post('/api/chat', {
+      message: 'I am working on a Rust CLI and I prefer short answers.',
     });
-    assert.strictEqual(res.status, 401, 'list without auth should return 401');
+    const done = payloadsOf<{ memoryCandidates: Array<{ content: string; category: string }> }>(
+      await readSse(res),
+      'done',
+    )[0];
+    assert.ok(done, 'done event should arrive');
+    assert.ok(done!.memoryCandidates.length >= 1, 'should detect a candidate');
 
-    const res2 = await fetch(`${server.baseUrl}/api/memories`, {
+    const pending = (await (
+      await alice.get('/api/memories?approvalStatus=pending')
+    ).json()) as Record<string, unknown>;
+    assert.ok(memoriesOf(pending).length >= 1, 'candidate is stored as pending');
+    assert.strictEqual(memoriesOf(pending)[0]!.approval_status, 'pending');
+  });
+
+  it('isolates Temporary Chats unless the session opts in', async () => {
+    const server = await testServer();
+    const alice = new CookieJar({ baseUrl: server.baseUrl, name: 'alice' });
+    await signup(server.baseUrl, alice, 'temporary');
+
+    await createMemory(alice, {
+      category: 'work',
+      content: 'Works at a small design studio',
+      approvalStatus: 'approved',
+    });
+
+    const tempRes = await alice.post('/api/chats', { temporary: true, title: 'Temp' });
+    assert.strictEqual(tempRes.status, 201);
+    const temp = (await tempRes.json()) as { conversation: { id: string } };
+
+    const isolated = await alice.post('/api/chat', {
+      conversationId: temp.conversation.id,
+      message: 'I prefer very long answers with examples.',
+    });
+    const isolatedEvents = await readSse(isolated);
+    const isolatedMeta = payloadsOf<{ memoryAllowed: boolean; memoryReason: string }>(
+      isolatedEvents,
+      'meta',
+    )[0];
+    assert.ok(isolatedMeta);
+    assert.strictEqual(isolatedMeta!.memoryAllowed, false);
+    assert.strictEqual(isolatedMeta!.memoryReason, 'temporary_isolated');
+    const isolatedDone = payloadsOf<{ memoryCandidates: unknown[] }>(isolatedEvents, 'done')[0];
+    assert.strictEqual(isolatedDone!.memoryCandidates.length, 0, 'nothing is written');
+
+    const optedIn = await alice.post('/api/chat', {
+      conversationId: temp.conversation.id,
+      message: 'Thanks!',
+      allowTemporaryMemory: true,
+    });
+    const optedMeta = payloadsOf<{ memoryAllowed: boolean }>(await readSse(optedIn), 'meta')[0];
+    assert.strictEqual(optedMeta!.memoryAllowed, true, 'explicit opt-in enables memory');
+
+    const pending = (await (
+      await alice.get('/api/memories?approvalStatus=pending')
+    ).json()) as Record<string, unknown>;
+    assert.strictEqual(memoriesOf(pending).length, 0, 'the isolated turn wrote no candidate');
+  });
+
+  it('respects the global and per-conversation switches', async () => {
+    const server = await testServer();
+    const alice = new CookieJar({ baseUrl: server.baseUrl, name: 'alice' });
+    await signup(server.baseUrl, alice, 'switches');
+
+    await createMemory(alice, {
+      category: 'general',
+      content: 'Lives in Bandung',
+      approvalStatus: 'approved',
+    });
+
+    const off = await alice.post('/api/chat', { message: 'Hi', memoryEnabled: false });
+    const offMeta = payloadsOf<{ memoryAllowed: boolean; memoryReason: string }>(
+      await readSse(off),
+      'meta',
+    )[0];
+    assert.strictEqual(offMeta!.memoryAllowed, false);
+    assert.strictEqual(offMeta!.memoryReason, 'conversation_off');
+
+    const settingsOff = await alice.patch('/api/settings/personalization', {
+      memoryEnabled: false,
+    });
+    assert.strictEqual(settingsOff.status, 200);
+    const globalMeta = payloadsOf<{ memoryAllowed: boolean; memoryReason: string }>(
+      await readSse(await alice.post('/api/chat', { message: 'Hi again' })),
+      'meta',
+    )[0];
+    assert.strictEqual(globalMeta!.memoryReason, 'global_off');
+
+    const backOn = await alice.patch('/api/settings/personalization', { memoryEnabled: true });
+    assert.strictEqual(backOn.status, 200);
+  });
+
+  it('keeps memories when a conversation is deleted, and keeps conversations when memories are cleared', async () => {
+    const server = await testServer();
+    const alice = new CookieJar({ baseUrl: server.baseUrl, name: 'alice' });
+    await signup(server.baseUrl, alice, 'independence');
+
+    await createMemory(alice, {
+      category: 'general',
+      content: 'Has a cat named Pixel',
+      approvalStatus: 'approved',
+    });
+
+    const conversation = (await (
+      await alice.post('/api/conversations', { title: 'A chat' })
+    ).json()) as { conversation: { id: string } };
+
+    const removed = await alice.delete(`/api/conversations/${conversation.conversation.id}`);
+    assert.strictEqual(removed.status, 204);
+
+    const memoriesAfterDelete = (await (
+      await alice.get('/api/memories')
+    ).json()) as Record<string, unknown>;
+    assert.strictEqual(memoriesAfterDelete.total, 1, 'deleting a chat must not delete memory');
+
+    const kept = (await (
+      await alice.post('/api/conversations', { title: 'Another chat' })
+    ).json()) as { conversation: { id: string } };
+
+    const cleared = await alice.delete('/api/memories');
+    assert.strictEqual(cleared.status, 200);
+    const clearedBody = (await cleared.json()) as { cleared: number };
+    assert.strictEqual(clearedBody.cleared, 1);
+
+    const conversations = (await (
+      await alice.get('/api/conversations')
+    ).json()) as { conversations: Array<{ id: string }> };
+    assert.ok(
+      conversations.conversations.some((row) => row.id === kept.conversation.id),
+      'clearing memory must not delete conversations',
+    );
+  });
+
+  it('persists personalization fields and validates them', async () => {
+    const server = await testServer();
+    const alice = new CookieJar({ baseUrl: server.baseUrl, name: 'alice' });
+    await signup(server.baseUrl, alice, 'personalization');
+
+    const initial = (await (await alice.get('/api/settings/personalization')).json()) as {
+      personalization: Record<string, unknown>;
+    };
+    assert.ok(initial.personalization, 'defaults are materialized on read');
+    assert.strictEqual(initial.personalization['tone'], 'neutral');
+
+    const patched = await alice.patch('/api/settings/personalization', {
+      preferredLanguage: 'id',
+      responseLength: 'short',
+      responseStyle: 'concise',
+      tone: 'formal',
+      codingLanguage: 'typescript',
+      formatting: 'bullets',
+      customInstructions: 'Always answer in Bahasa Indonesia.',
+      defaultModel: 'OpenRouter Free',
+      defaultMode: 'coding',
+      profile: { displayName: 'Alice', occupation: 'Designer', location: 'Bandung', about: 'Likes clean UI.' },
+    });
+    assert.strictEqual(patched.status, 200);
+    const body = (await patched.json()) as { personalization: Record<string, unknown> };
+    assert.strictEqual(body.personalization['preferredLanguage'], 'id');
+    assert.strictEqual(body.personalization['tone'], 'formal');
+    assert.strictEqual(body.personalization['responseLength'], 'short');
+    assert.strictEqual(body.personalization['defaultMode'], 'coding');
+    assert.deepStrictEqual(body.personalization['profile'], {
+      displayName: 'Alice',
+      occupation: 'Designer',
+      location: 'Bandung',
+      about: 'Likes clean UI.',
+    });
+
+    const reloaded = (await (await alice.get('/api/settings/personalization')).json()) as {
+      personalization: Record<string, unknown>;
+    };
+    assert.strictEqual(reloaded.personalization['codingLanguage'], 'typescript');
+
+    const badTone = await alice.patch('/api/settings/personalization', { tone: 'shouty' });
+    assert.strictEqual(badTone.status, 400);
+    const badLength = await alice.patch('/api/settings/personalization', { responseLength: 'epic' });
+    assert.strictEqual(badLength.status, 400);
+    const noFields = await alice.patch('/api/settings/personalization', {});
+    assert.strictEqual(noFields.status, 400);
+
+    const settings = (await (await alice.get('/api/settings')).json()) as {
+      settings: Record<string, unknown>;
+    };
+    assert.strictEqual(settings.settings['response_language'], 'id', 'language mirrors into the prompt column');
+    assert.strictEqual(
+      settings.settings['custom_system_instruction'],
+      'Always answer in Bahasa Indonesia.',
+    );
+  });
+
+  it('requires authentication on every route', async () => {
+    const server = await testServer();
+    assert.strictEqual((await fetch(`${server.baseUrl}/api/memories`)).status, 401);
+    const create = await fetch(`${server.baseUrl}/api/memories`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: 'x' }),
+      body: JSON.stringify({ content: 'nope' }),
     });
-    assert.strictEqual(res2.status, 401, 'create without auth should return 401');
-
-    await server.close();
+    assert.strictEqual(create.status, 401);
+    assert.strictEqual(
+      (await fetch(`${server.baseUrl}/api/memories/conflicts`)).status,
+      401,
+    );
+    const purge = await fetch(`${server.baseUrl}/api/memories/purge-expired`, { method: 'POST' });
+    assert.strictEqual(purge.status, 401, 'purge must not be anonymous');
+    assert.strictEqual(
+      (await fetch(`${server.baseUrl}/api/settings/personalization`)).status,
+      401,
+    );
   });
 
-  it('clear all memories does not affect conversations (independence)', async () {
-    process.env.DATABASE_PATH = uniqueDbPath();
-    process.env.BYOK_ENCRYPTION_KEY = BYOK_ENCRYPTION_KEY;
-    process.env.AI_PROVIDER = 'mock';
-
-    const server = await createTestServer();
-    const jar = new CookieJar({ baseUrl: server.baseUrl, name: 'A' });
-    await signup(server.baseUrl, jar, 'alice@example.com');
-
-    // Create a memory and a conversation
-    await createMemory(server.baseUrl, jar, {
-      category: 'general',
-      content: 'a memory to clear',
-      approvalStatus: 'approved',
-    });
-
-    const convRes = await fetch(`${server.baseUrl}/api/conversations`, {
-      method: 'POST',
-      headers: { ...authHeaders(jar), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: 'test chat' }),
-    });
-    assert.strictEqual(convRes.status, 201);
-
-    // Clear all memories
-    const cleared = await fetch(`${server.baseUrl}/api/memories`, {
-      method: 'DELETE',
-      headers: { ...authHeaders(jar) },
-    });
-    assert.strictEqual(cleared.status, 200);
-    const clearedBody = await cleared.json();
-    assert.strictEqual(clearedBody.cleared, 1, 'should clear 1 memory');
-
-    // Conversation still exists
-    const convList = await fetch(`${server.baseUrl}/api/conversations`, {
-      headers: { ...authHeaders(jar), Accept: 'application/json' },
-    });
-    const convBody = await convList.json();
-    assert.strictEqual(convBody.conversations.length, 1, 'conversation should still exist');
-
-    await server.close();
+  it('keeps the memory module dependency-free of chat history tables', () => {
+    // A structural guard: the memory route must not reach into conversations
+    // for its data, which is what makes the two features independent.
+    const source = fs.readFileSync(
+      path.join(process.cwd(), 'src/routes/memories.ts'),
+      'utf8',
+    );
+    assert.doesNotMatch(source, /FROM conversations|DELETE FROM messages/);
+    assert.match(source, /user_memories|listUserMemories|createUserMemory/);
   });
 });

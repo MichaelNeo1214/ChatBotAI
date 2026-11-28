@@ -50,6 +50,10 @@ const statements = {
     `UPDATE conversations SET title = ?, updated_at = ${NOW_MS}
      WHERE id = ? AND ${OWNER_MATCH} AND deleted_at IS NULL`,
   ),
+  setMemory: db.prepare(
+    `UPDATE conversations SET memory_enabled = ?, updated_at = ${NOW_MS}
+     WHERE id = ? AND ${OWNER_MATCH} AND deleted_at IS NULL`,
+  ),
   touchConversation: db.prepare(
     `UPDATE conversations SET updated_at = ${NOW_MS} WHERE id = ?`,
   ),
@@ -104,6 +108,14 @@ export function getConversation(id: string, ownerId: string): ConversationRow | 
 
 export function renameConversation(id: string, ownerId: string, title: string): boolean {
   return statements.renameConversation.run(title, id, ownerId, ownerId).changes > 0;
+}
+
+/**
+ * Per-conversation Memory switch (Section 8). Off means this thread neither
+ * reads nor writes `user_memories`, whatever the account-wide setting says.
+ */
+export function setConversationMemory(id: string, ownerId: string, enabled: boolean): boolean {
+  return statements.setMemory.run(enabled ? 1 : 0, id, ownerId, ownerId).changes > 0;
 }
 
 export function deleteConversation(id: string, ownerId: string): boolean {

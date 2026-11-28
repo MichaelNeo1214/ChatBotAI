@@ -15,6 +15,7 @@
 import { config } from '../config.ts';
 import { db } from '../db/index.ts';
 import { createUsageLog } from '../db/repositories/billing.ts';
+import { estimateCostUsd, planForUser } from './billing/plans.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -79,7 +80,12 @@ export function checkPlatformFreeDailyLimit(input: {
   userId: string | undefined;
   ownerId: string;
 }): DailyLimitCheck {
-  const limit = config.platformFree.dailyMessageCap;
+  // A signed-in caller's plan (and any admin override) owns the limit; a guest
+  // has no subscription and keeps the deployment default.
+  const limit =
+    input.userId === undefined
+      ? config.platformFree.dailyMessageCap
+      : planForUser(input.userId).quotas.dailyMessages;
   const used = platformFreeUsedToday(input);
   return { allowed: used < limit, used, limit };
 }
@@ -96,15 +102,16 @@ export function recordPlatformFreeTurn(input: {
   conversationId?: string;
   modelIdentifier: string;
   outputChars: number;
+  inputChars?: number;
 }): void {
   if (input.userId !== undefined) {
     createUsageLog({
       userId: input.userId,
       credentialSource: 'platform_free',
       modelIdentifier: input.modelIdentifier,
-      inputTokens: 0,
-      // Rough 4-characters-per-token estimate; exact counts need a tokenizer
-      // and this log drives limits, not billing.
+      // Rough 4-characters-per-token estimates; exact counts need a tokenizer
+      // and these logs drive limits, not an invoice.
+      inputTokens: Math.ceil((input.inputChars ?? 0) / 4),
       outputTokens: Math.ceil(input.outputChars / 4),
       ...(input.conversationId !== undefined ? { conversationId: input.conversationId } : {}),
     });
@@ -118,6 +125,42 @@ export function recordPlatformFreeTurn(input: {
     return;
   }
   bucket.count += 1;
+}
+
+/**
+ * Records one completed turn for any credential source.
+ *
+ * BYOK turns skip the daily cap but must still appear in usage: the dashboard
+ * splits platform-free from BYOK tokens, and the monthly limit applies to both.
+ */
+export function recordTurnUsage(input: {
+  userId: string;
+  credentialSource: 'platform_free' | 'user_byok';
+  modelIdentifier: string;
+  conversationId?: string;
+  inputChars: number;
+  outputChars: number;
+  imageCount?: number;
+  searchCount?: number;
+}): void {
+  const inputTokens = Math.ceil(input.inputChars / 4);
+  const outputTokens = Math.ceil(input.outputChars / 4);
+  createUsageLog({
+    userId: input.userId,
+    credentialSource: input.credentialSource,
+    modelIdentifier: input.modelIdentifier,
+    inputTokens,
+    outputTokens,
+    imageCount: input.imageCount ?? 0,
+    searchCount: input.searchCount ?? 0,
+    estimatedCostUsd: estimateCostUsd({
+      credentialSource: input.credentialSource,
+      modelIdentifier: input.modelIdentifier,
+      inputTokens,
+      outputTokens,
+    }),
+    ...(input.conversationId !== undefined ? { conversationId: input.conversationId } : {}),
+  });
 }
 
 /** Key identifying one caller for the concurrency budget. */
