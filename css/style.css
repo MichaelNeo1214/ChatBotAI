@@ -7789,3 +7789,310 @@ body.canvas-open .canvas-workspace { display: flex; }
     .ws-images { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
     .marketplace-panel .project-item { flex-wrap: wrap; }
 }
+
+/* ==========================================================================
+   UI POLISH (live-browser audit): sidebar workspace navigation and
+   theme-aware form controls. Appended last so these rules win over the
+   earlier hard-coded dark-only declarations.
+   ========================================================================== */
+
+/* --- Sidebar workspace navigation ---------------------------------------- */
+/* #workspaceNav is a sibling of the chat-history list, so it needs its own
+   flex sizing. The history takes the remaining space; this block scrolls on
+   its own and can never collide with the Settings/User footer. */
+.chat-history {
+    min-height: 0;
+    flex: 1 1 auto;
+}
+
+.workspace-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 38vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px 8px;
+    border-top: 1px solid var(--border-color);
+    scrollbar-width: thin;
+}
+
+.workspace-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 34px;
+    margin: 0;
+    padding: 8px 10px;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius-md);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: left;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: background var(--transition), color var(--transition);
+}
+
+.workspace-item:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+}
+
+.workspace-item:focus-visible {
+    outline: 2px solid var(--accent-color);
+    outline-offset: 2px;
+}
+
+.workspace-item.active,
+.workspace-item[aria-current="page"] {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+}
+
+.workspace-item span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* One hard cap for every navigation icon, so no SVG can render at its
+   intrinsic size or sit inside an unstyled white button. */
+#workspaceNav svg,
+.workspace-item svg,
+.user-menu-item svg,
+.drawer-head svg,
+.settings-menu-item svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    stroke: currentColor;
+    fill: none;
+}
+
+/* --- Theme-aware form controls in modals, drawers and panels ------------- */
+/* :where() keeps specificity at 0, so bespoke classes (.api-key-input,
+   .custom-select, .settings-textarea, .ws-input, .memory-search ...) and the
+   chat composer keep winning. Only fields with no rule at all change. */
+:where(.settings-modal, .drawer-card, .side-drawer, .modal, .dialog, .workspace-panel) :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
+    textarea,
+    select
+) {
+    background: var(--bg-input, var(--settings-bg-panel));
+    color: var(--settings-text, var(--text-primary));
+    border: 1px solid var(--settings-input-border, var(--border-color));
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-family: inherit;
+    font-size: 13.5px;
+    line-height: 1.45;
+    outline: none;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+:where(.settings-modal, .drawer-card, .side-drawer, .modal, .dialog, .workspace-panel) :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]),
+    textarea,
+    select
+):focus {
+    border-color: var(--accent-color);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 22%, transparent);
+}
+
+:where(.settings-modal, .drawer-card, .side-drawer, .modal, .dialog, .workspace-panel) :where(
+    input, textarea, select
+)::placeholder {
+    color: var(--settings-placeholder, var(--text-muted));
+    opacity: 1;
+}
+
+:where(.settings-modal, .drawer-card, .side-drawer, .modal, .dialog, .workspace-panel) textarea {
+    min-height: 84px;
+    resize: vertical;
+}
+
+:where(.settings-modal, .drawer-card, .side-drawer, .modal, .dialog, .workspace-panel) select option {
+    background: var(--settings-bg, var(--bg-secondary));
+    color: var(--settings-text, var(--text-primary));
+}
+
+:where(.settings-modal, .drawer-card, .side-drawer, .modal, .dialog, .workspace-panel) :where(
+    input, textarea, select, button
+):disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Unclassed buttons must never fall back to the grey browser default. */
+:where(.settings-modal, .drawer-card, .side-drawer, .modal, .dialog, .workspace-panel) :where(button) {
+    background: var(--settings-hover, var(--bg-tertiary));
+    color: var(--settings-text, var(--text-primary));
+    border: 1px solid var(--settings-input-border, var(--border-color));
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-family: inherit;
+    font-size: 13.5px;
+    line-height: 1.45;
+    cursor: pointer;
+}
+
+/* Keep the settings search field visually fused to its wrapper. */
+.settings-search-box input {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+/* --- Structured forms: Account (MFA) and Help & Feedback ----------------- */
+.settings-label {
+    display: block;
+    margin: 10px 0 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--settings-text-soft, var(--text-secondary));
+}
+
+.mfa-disable-form {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin: 10px 0 4px;
+    padding: 14px;
+    border: 1px solid var(--settings-border-soft, var(--border-color));
+    border-radius: 10px;
+    background: var(--settings-bg-panel, var(--bg-secondary));
+}
+
+.mfa-disable-form .settings-input,
+#mfaSetupBox .settings-input {
+    width: 100%;
+}
+
+.mfa-disable-form .btn,
+#mfaSetupBox .btn {
+    align-self: flex-start;
+    margin-top: 2px;
+}
+
+#mfaSetupBox {
+    gap: 10px;
+}
+
+.feedback-section {
+    gap: 10px;
+}
+
+.feedback-section textarea.settings-input {
+    min-height: 96px;
+    resize: vertical;
+}
+
+.feedback-section .settings-input,
+.feedback-section .custom-select,
+.feedback-section textarea {
+    background: var(--bg-input, var(--settings-bg-panel));
+    color: var(--settings-text, var(--text-primary));
+    border: 1px solid var(--settings-input-border, var(--border-color));
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-family: inherit;
+    font-size: 13.5px;
+    line-height: 1.45;
+    outline: none;
+}
+
+.feedback-section .settings-input:focus,
+.feedback-section textarea:focus {
+    border-color: var(--accent-color);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 22%, transparent);
+}
+
+/* --- Light-mode repair for the older hard-coded settings palette --------- */
+.settings-panel h2 {
+    color: var(--settings-text);
+}
+
+.settings-menu-list {
+    border-right-color: var(--settings-border-soft);
+}
+
+.settings-menu-item {
+    color: var(--settings-text-soft);
+}
+
+.settings-menu-item i {
+    color: var(--settings-icon);
+}
+
+.settings-menu-item:hover,
+.settings-menu-item.active {
+    background: var(--settings-hover);
+    color: var(--settings-text);
+}
+
+.settings-menu-item:hover i,
+.settings-menu-item.active i {
+    color: var(--settings-text);
+}
+
+.settings-panel .setting-row {
+    border-bottom-color: var(--settings-border-soft);
+}
+
+.settings-panel .setting-label {
+    color: var(--settings-text);
+}
+
+.settings-panel .setting-desc,
+.settings-panel .setting-sublabel {
+    color: var(--settings-text-muted);
+}
+
+/* Custom dropdown (built by js/script.js) also follows the theme. */
+.dd-trigger {
+    background: var(--settings-hover);
+    border-color: var(--settings-input-border);
+    color: var(--settings-text);
+}
+
+.dd-trigger:hover {
+    border-color: var(--settings-text-muted);
+}
+
+.dd-menu {
+    background: var(--settings-bg);
+    border-color: var(--settings-border);
+}
+
+.dd-option {
+    color: var(--settings-text-soft);
+}
+
+.dd-option:hover,
+.dd-option.active {
+    background: var(--settings-hover);
+    color: var(--settings-text);
+}
+
+.dd-option[aria-selected="true"] {
+    color: var(--settings-text);
+}
+
+@media (max-width: 720px) {
+    .workspace-nav {
+        max-height: 30vh;
+    }
+}

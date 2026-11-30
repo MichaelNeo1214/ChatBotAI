@@ -14,7 +14,7 @@
    opened" with nothing to act on. */
 'use strict';
 
-const CACHE_NAME = 'chatbotai-static-v15';
+const CACHE_NAME = 'chatbotai-static-v16';
 const OFFLINE_URL = '/index.html';
 
 // Everything is served from this origin (see vendor/). Nothing here needs a

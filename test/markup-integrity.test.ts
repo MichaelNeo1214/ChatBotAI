@@ -137,3 +137,68 @@ describe('form controls are labelled', () => {
     );
   });
 });
+
+describe('UI polish contracts', () => {
+  const css = read('css/style.css');
+
+  // Live-browser audit: the workspace entries rendered as browser-default
+  // white buttons with intrinsic-size SVGs. They are now a themed nav block
+  // with a hard icon cap, sized like the Settings/New-chat rows.
+  it('workspace navigation is themed, scrollable and icon-capped', () => {
+    assert.match(css, /\.workspace-nav\s*\{[^}]*max-height:\s*38vh/);
+    assert.match(css, /\.workspace-nav\s*\{[^}]*overflow-y:\s*auto/);
+    assert.match(css, /\.workspace-nav\s*\{[^}]*flex:\s*0 1 auto/);
+    assert.match(css, /\.workspace-item\s*\{[^}]*background:\s*transparent/);
+    assert.match(css, /\.workspace-item\s*\{[^}]*font-size:\s*14px/);
+    assert.match(css, /\.workspace-item\s*\{[^}]*color:\s*var\(--text-secondary\)/);
+    assert.match(css, /#workspaceNav svg[\s\S]{0,400}width:\s*16px/);
+    assert.match(css, /#workspaceNav svg[\s\S]{0,400}height:\s*16px/);
+    assert.match(css, /#workspaceNav svg[\s\S]{0,400}stroke:\s*currentColor/);
+
+    // Every workspace entry uses the shared class, so no button can miss it.
+    const start = html.indexOf('id="workspaceNav"');
+    const nav = html.slice(start, html.indexOf('</nav>', start));
+    const buttons = [...nav.matchAll(/<button\b[^>]*>/g)].map((m) => m[0]);
+    assert.ok(buttons.length >= 7, 'workspace nav has its entries');
+    assert.deepEqual(
+      buttons.filter((b) => !/class="workspace-item"/.test(b)),
+      [],
+      'every workspace button carries .workspace-item',
+    );
+  });
+
+  // Live-browser audit: Settings and drawer fields without a bespoke class
+  // fell back to stark white browser defaults. The shared rule covers them
+  // while :where() keeps the custom controls and the composer untouched.
+  it('settings, drawers and panels theme their form controls', () => {
+    assert.match(
+      css,
+      /\.settings-modal, \.drawer-card, \.side-drawer[\s\S]{0,400}background:\s*var\(--bg-input/,
+    );
+    assert.match(
+      css,
+      /\.settings-modal, \.drawer-card, \.side-drawer[\s\S]{0,400}border:\s*1px solid var\(--settings-input-border/,
+    );
+    assert.match(
+      css,
+      /\.settings-modal, \.drawer-card, \.side-drawer[\s\S]{0,600}font-size:\s*13\.5px/,
+    );
+    // Exclusions keep checkboxes, radios, ranges, colour pickers and file
+    // inputs on their native rendering.
+    assert.match(css, /input:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\)/);
+  });
+
+  it('the MFA and feedback forms are stacked with breathing room', () => {
+    assert.match(css, /\.mfa-disable-form\s*\{[^}]*flex-direction:\s*column/);
+    assert.match(css, /\.mfa-disable-form\s*\{[^}]*gap:\s*10px/);
+    assert.match(css, /\.mfa-disable-form \.settings-input,[\s\S]{0,120}width:\s*100%/);
+    assert.match(css, /\.feedback-section\s*\{[^}]*gap:\s*10px/);
+    assert.match(css, /\.settings-label\s*\{[^}]*display:\s*block/);
+  });
+
+  it('the settings palette follows the theme in light mode', () => {
+    assert.match(css, /\.settings-panel h2\s*\{[^}]*var\(--settings-text\)/);
+    assert.match(css, /\.settings-panel \.setting-label\s*\{[^}]*var\(--settings-text\)/);
+    assert.match(css, /\.dd-trigger\s*\{[^}]*var\(--settings-hover\)/);
+  });
+});
