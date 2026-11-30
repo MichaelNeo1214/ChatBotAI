@@ -161,7 +161,7 @@ dataAnalysisRouter.post('/chart', LIMITER, (req, res, next) => {
     const config: ChartConfig = {
       type: type as ChartType,
       title: typeof body['title'] === 'string' ? body['title'].slice(0, 200) : 'Chart',
-      labels: labels.length > 0 ? labels : series[0]?.values.map((_value, index) => String(index + 1)) ?? [],
+      labels: labels.length > 0 ? labels : series[0]?.values.map((_value: number, index: number) => String(index + 1)) ?? [],
       series,
     };
 

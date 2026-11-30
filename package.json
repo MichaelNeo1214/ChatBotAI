@@ -5,7 +5,7 @@
   "description": "Backend for ChatBotAI — chat API, conversation persistence, and pluggable model providers.",
   "type": "module",
   "engines": {
-    "node": ">=22.5.0"
+    "node": "22.x"
   },
   "scripts": {
     "dev": "node --watch --experimental-strip-types src/index.ts",

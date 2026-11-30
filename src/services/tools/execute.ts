@@ -578,7 +578,7 @@ export function analyseData(input: Record<string, unknown>): DataAnalysisOutcome
     };
   }
 
-  return { table: cleaned, profile, applied, aggregations: aggregates, ...(trend !== undefined ? { trend } : {}), ...(comparison !== undefined ? { comparison } : {}), charts, chartData: charts.map((chart) => chart.config), ...(exportArtifact !== undefined ? { exportArtifact } : {}) };
+  return { table: cleaned, profile, applied, aggregations: aggregates, ...(trend !== undefined ? { trend } : {}), ...(comparison !== undefined ? { comparison } : {}), charts, chartData: charts.map((chart: { config: ChartConfig; svg: string }) => chart.config), ...(exportArtifact !== undefined ? { exportArtifact } : {}) };
 }
 
 // ---------------------------------------------------------------------------

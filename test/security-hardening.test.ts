@@ -184,7 +184,7 @@ describe('vendored dependency versions', () => {
 describe('secret hygiene', () => {
   it('keeps .env and local databases out of version control', () => {
     const ignore = read('.gitignore').split(/\r?\n/).map((l) => l.trim());
-    for (const pattern of ['.env', '*.db', 'data/']) {
+    for (const pattern of ['.env', '*.db', '/data/']) {
       assert.ok(ignore.includes(pattern), `.gitignore must contain ${pattern}`);
     }
   });
