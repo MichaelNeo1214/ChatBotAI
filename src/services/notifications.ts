@@ -12,6 +12,9 @@ import {
   createNotification,
   type NotificationRow,
 } from '../db/repositories/productivity.ts';
+import { findUserById } from '../db/users.ts';
+import { sendEmail } from './email.ts';
+import { sendPushToUser } from './notifications/push.ts';
 import {
   getNotificationPreferences,
   type NotificationPreferencesRow,
@@ -136,6 +139,30 @@ export function deliverNotification(
 
   if (input.activity !== undefined) {
     recordActivity({ userId: input.userId, ...input.activity });
+  }
+
+  // Channels are dispatched after the in-app row exists, so the notification is
+  // never lost if a transport fails. Push failures are recorded per
+  // subscription; email goes through the outbox with its own retry state.
+  if (allowed.includes('browser_push') && notification !== null) {
+    void sendPushToUser(input.userId, {
+      title: input.title,
+      body: input.body,
+      ...(input.actionUrl !== undefined ? { url: input.actionUrl } : {}),
+      tag: `${input.category}:${notification.id}`,
+    }).catch(() => undefined);
+  }
+  if (allowed.includes('email')) {
+    const user = findUserById(input.userId);
+    if (user !== undefined) {
+      void sendEmail({
+        to: user.email,
+        subject: input.title,
+        body: `${input.body}\n\n${input.actionUrl === undefined ? '' : `${input.actionUrl}\n`}`,
+        category: input.category,
+        userId: input.userId,
+      }).catch(() => undefined);
+    }
   }
 
   return { notification, created: true, quiet, suppressed, deferred };

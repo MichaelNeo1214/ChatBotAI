@@ -20,6 +20,10 @@ export interface ApiProviderRow {
   rate_limit_rpm: number;
   health_status: 'healthy' | 'degraded' | 'down' | 'unknown';
   avg_latency_ms: number;
+  total_requests: number;
+  error_count: number;
+  last_error?: string;
+  last_test_at?: string;
   capabilities_config: string;
   last_health_check_at?: string;
   created_at: string;
@@ -46,6 +50,7 @@ export interface AiModelRow {
   supports_json_mode: number;
   supported_params: string;
   fallback_model_id?: string;
+  fallback_model_ids: string;
   is_default: number;
   is_enabled: number;
   min_plan_tier: 'free' | 'basic' | 'pro' | 'premium' | 'enterprise';
@@ -116,7 +121,8 @@ export function updateApiProvider(
   fields: Partial<Pick<
     ApiProviderRow,
     'name' | 'base_url' | 'encrypted_api_key' | 'is_enabled' | 'is_platform_free_pool' |
-    'priority' | 'rate_limit_rpm' | 'health_status' | 'avg_latency_ms' | 'capabilities_config'
+    'priority' | 'rate_limit_rpm' | 'health_status' | 'avg_latency_ms' | 'capabilities_config' |
+    'total_requests' | 'error_count' | 'last_error' | 'last_test_at'
   >>,
 ): boolean {
   const sets: string[] = [];
@@ -147,10 +153,22 @@ export function updateProviderHealth(
   id: string,
   health: 'healthy' | 'degraded' | 'down' | 'unknown',
   latencyMs: number,
+  error?: string,
 ): void {
   db.prepare(
-    `UPDATE api_providers SET health_status = ?, avg_latency_ms = ?, last_health_check_at = ${NOW_MS}, updated_at = ${NOW_MS} WHERE id = ?`,
-  ).run(health, latencyMs, id);
+    `UPDATE api_providers SET health_status = ?, avg_latency_ms = ?,
+       error_count = error_count + ?, last_error = ?, last_health_check_at = ${NOW_MS},
+       last_test_at = ${NOW_MS}, updated_at = ${NOW_MS} WHERE id = ?`,
+  ).run(health, latencyMs, error === undefined ? 0 : 1, error ?? null, id);
+}
+
+/** Counts one routed request against a provider, for the admin error rate. */
+export function recordProviderRequest(id: string, failed: boolean): void {
+  db.prepare(
+    `UPDATE api_providers SET total_requests = total_requests + 1,
+       error_count = error_count + ?, last_error = CASE WHEN ? = 1 THEN last_error ELSE last_error END,
+       updated_at = ${NOW_MS} WHERE id = ?`,
+  ).run(failed ? 1 : 0, failed ? 0 : 1, id);
 }
 
 // ---------------------------------------------------------------------------
@@ -176,6 +194,7 @@ export function createAiModel(input: {
   supportsJsonMode?: boolean;
   supportedParams?: string[];
   fallbackModelId?: string;
+  fallbackModelIds?: string[];
   isDefault?: boolean;
   isEnabled?: boolean;
   minPlanTier?: 'free' | 'basic' | 'pro' | 'premium' | 'enterprise';
@@ -187,8 +206,8 @@ export function createAiModel(input: {
         context_window, max_output_tokens, modes, supports_streaming, supports_vision,
         supports_image_gen, supports_web_search, supports_audio, supports_files,
         supports_tools, supports_json_mode, supported_params, fallback_model_id,
-        is_default, is_enabled, min_plan_tier)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        fallback_model_ids, is_default, is_enabled, min_plan_tier)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     input.providerId,
@@ -209,6 +228,7 @@ export function createAiModel(input: {
     input.supportsJsonMode ?? false ? 1 : 0,
     JSON.stringify(input.supportedParams ?? []),
     input.fallbackModelId ?? null,
+    JSON.stringify(input.fallbackModelIds ?? (input.fallbackModelId ? [input.fallbackModelId] : [])),
     input.isDefault ?? false ? 1 : 0,
     input.isEnabled ?? true ? 1 : 0,
     input.minPlanTier ?? 'free',
@@ -261,17 +281,17 @@ export function updateAiModel(
   id: string,
   fields: Partial<Pick<
     AiModelRow,
-    'display_name' | 'description' | 'is_platform_free' | 'context_window' | 'max_output_tokens' |
+    'provider_id' | 'model_identifier' | 'display_name' | 'description' | 'is_platform_free' | 'context_window' | 'max_output_tokens' |
     'modes' | 'supports_streaming' | 'supports_vision' | 'supports_image_gen' | 'supports_web_search' |
     'supports_audio' | 'supports_files' | 'supports_tools' | 'supports_json_mode' |
-    'supported_params' | 'fallback_model_id' | 'is_default' | 'is_enabled' | 'min_plan_tier'
+    'supported_params' | 'fallback_model_id' | 'fallback_model_ids' | 'is_default' | 'is_enabled' | 'min_plan_tier'
   >>,
 ): boolean {
   const sets: string[] = [];
   const values: SQLInputValue[] = [];
   for (const [key, value] of Object.entries(fields)) {
     if (value === undefined) continue;
-    if (key === 'modes' || key === 'supported_params') {
+    if (key === 'modes' || key === 'supported_params' || key === 'fallback_model_ids') {
       sets.push(`${key} = ?`);
       values.push(JSON.stringify(value));
       continue;

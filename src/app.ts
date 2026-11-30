@@ -4,25 +4,37 @@ import type { NextFunction, Request, Response } from 'express';
 import { ROOT_DIR, STATIC_FILES, STATIC_MOUNTS, config } from './config.ts';
 import { errorHandler, notFoundHandler } from './middleware/errors.ts';
 import { identifyOwner } from './middleware/owner.ts';
+import { trafficMiddleware } from './middleware/traffic.ts';
 import { activityRouter } from './routes/activity.ts';
+import { adminRouter } from './routes/admin.ts';
 import { agentsRouter } from './routes/agents.ts';
 import { assistantsRouter } from './routes/assistants.ts';
 import { authRouter } from './routes/auth.ts';
+import { billingRouter } from './routes/billing.ts';
 import { byokRouter } from './routes/byok.ts';
+import { changelogRouter } from './routes/changelog.ts';
+import { cmsPublicRouter } from './routes/cms.ts';
+import { developerRouter } from './routes/developer.ts';
+import { featuresRouter } from './routes/features.ts';
+import { publicApiRouter } from './routes/public-api.ts';
+import { requireFeatureFlag } from './services/feature-flags.ts';
 import { canvasRouter } from './routes/canvas.ts';
 import { chatsRouter } from './routes/chats.ts';
 import { chatRouter } from './routes/chat.ts';
 import { collectionsRouter } from './routes/collections.ts';
 import { conversationsRouter } from './routes/conversations.ts';
 import { dataAnalysisRouter } from './routes/data-analysis.ts';
+import { feedbackRouter } from './routes/feedback.ts';
 import { healthRouter } from './routes/health.ts';
 import { imageRouter } from './routes/image.ts';
 import { imagesRouter } from './routes/images.ts';
+import { integrationsRouter } from './routes/integrations.ts';
 import { knowledgeRouter } from './routes/knowledge.ts';
 import { memoriesRouter } from './routes/memories.ts';
 import { globalSearchRouter } from './routes/global-search.ts';
 import { modelsRouter } from './routes/models.ts';
 import { notificationsRouter } from './routes/notifications.ts';
+import { privacyRouter } from './routes/privacy.ts';
 import { projectsRouter } from './routes/projects.ts';
 import { researchRouter } from './routes/research.ts';
 import { searchRouter } from './routes/search.ts';
@@ -32,6 +44,7 @@ import { sharesRouter } from './routes/shares.ts';
 import { storageRouter } from './routes/storage.ts';
 import { tasksRouter } from './routes/tasks.ts';
 import { toolsRouter } from './routes/tools.ts';
+import { usageRouter } from './routes/usage.ts';
 import { voiceRouter } from './routes/voice.ts';
 import { workspacesRouter } from './routes/workspaces.ts';
 
@@ -122,6 +135,11 @@ export function createApp() {
 
   app.disable('x-powered-by');
 
+  // Measured HTTP traffic for the admin Network usage panel. It only counts
+  // bytes this process actually read and wrote; it never claims host-wide
+  // interface counters.
+  app.use(trafficMiddleware);
+
   // Security headers. Vercel sets these via vercel.json, but this server is
   // also run directly, and without them it is trivially framable, sniffable
   // and script-injectable. The CSP mirrors the Vercel one: every script,
@@ -193,6 +211,9 @@ export function createApp() {
   app.use(express.json({ limit: '6mb' }));
 
   app.use('/api/health', healthRouter);
+  // The retention policy is public: it is linked from the privacy page before
+  // anyone signs in.
+  app.use('/api/privacy', privacyRouter);
 
   // Everything below is scoped to a caller.
   app.use('/api', identifyOwner);
@@ -200,9 +221,11 @@ export function createApp() {
   app.use('/api/canvas', canvasRouter);
   app.use('/api/conversations', conversationsRouter);
   app.use('/api/chat', chatRouter);
+  app.use('/api/image', requireFeatureFlag('ENABLE_IMAGE_GENERATION'));
   app.use('/api/image', imageRouter);
   app.use('/api/images', imagesRouter);
   app.use('/api/byok', byokRouter);
+  app.use('/api/memories', requireFeatureFlag('ENABLE_MEMORY'));
   app.use('/api/memories', memoriesRouter);
   app.use('/api/models', modelsRouter);
   app.use('/api/chats', chatsRouter);
@@ -211,22 +234,39 @@ export function createApp() {
   app.use('/api/knowledge', knowledgeRouter);
   // The global palette owns the more specific prefix and must be mounted first,
   // or `/api/search` would answer `/api/search/global` with a 404.
+  app.use('/api/search', requireFeatureFlag('ENABLE_WEB_SEARCH'));
   app.use('/api/search/global', globalSearchRouter);
   app.use('/api/search', searchRouter);
   app.use('/api/research', researchRouter);
   app.use('/api/storage', storageRouter);
+  app.use('/api/voice', requireFeatureFlag('ENABLE_VOICE_MODE'));
   app.use('/api/voice', voiceRouter);
+  app.use('/api/tasks', requireFeatureFlag('ENABLE_SCHEDULED_TASKS'));
   app.use('/api/tasks', tasksRouter);
   app.use('/api/notifications', notificationsRouter);
   app.use('/api/activity', activityRouter);
+  app.use('/api/projects', requireFeatureFlag('ENABLE_PROJECTS'));
   app.use('/api/projects', projectsRouter);
   app.use('/api/workspaces', workspacesRouter);
   app.use('/api/collections', collectionsRouter);
+  app.use('/api/assistants', requireFeatureFlag('ENABLE_CUSTOM_ASSISTANTS'));
   app.use('/api/assistants', assistantsRouter);
   app.use('/api/agents', agentsRouter);
   app.use('/api/tools', toolsRouter);
+  app.use('/api/sandbox', requireFeatureFlag('ENABLE_CODE_INTERPRETER'));
   app.use('/api/sandbox', sandboxRouter);
+  app.use('/api/data-analysis', requireFeatureFlag('ENABLE_CODE_INTERPRETER'));
   app.use('/api/data-analysis', dataAnalysisRouter);
+  app.use('/api/integrations', integrationsRouter);
+  app.use('/api/billing', billingRouter);
+  app.use('/api/usage', usageRouter);
+  app.use('/api/feedback', feedbackRouter);
+  app.use('/api/changelog', changelogRouter);
+  app.use('/api/admin', adminRouter);
+  app.use('/api/developer', developerRouter);
+  app.use('/api/v1', publicApiRouter);
+  app.use('/api/cms/public', cmsPublicRouter);
+  app.use('/api/features', featuresRouter);
 
   app.use('/api', notFoundHandler);
 

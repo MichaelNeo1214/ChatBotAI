@@ -178,6 +178,8 @@
             const menuSignIn = document.getElementById('menuSignIn');
             const menuProfile = document.getElementById('menuProfile');
             const menuSettings = document.getElementById('menuSettings');
+            const menuSubscription = document.getElementById('menuSubscription');
+            const menuHelpFeedback = document.getElementById('menuHelpFeedback');
             const menuHelp = document.getElementById('menuHelp');
             const menuSignOut = document.getElementById('menuSignOut');
 
@@ -1235,6 +1237,24 @@
                     closeUserMenu();
                     if (window.ChatBotSettings && typeof window.ChatBotSettings.openPanel === 'function') {
                         window.ChatBotSettings.openPanel('general');
+                    }
+                });
+            }
+
+            if (menuSubscription) {
+                menuSubscription.addEventListener('click', function() {
+                    closeUserMenu();
+                    if (window.ChatBotSettings && typeof window.ChatBotSettings.openPanel === 'function') {
+                        window.ChatBotSettings.openPanel('subscription');
+                    }
+                });
+            }
+
+            if (menuHelpFeedback) {
+                menuHelpFeedback.addEventListener('click', function() {
+                    closeUserMenu();
+                    if (window.ChatBotSettings && typeof window.ChatBotSettings.openPanel === 'function') {
+                        window.ChatBotSettings.openPanel('help-feedback');
                     }
                 });
             }
@@ -3044,6 +3064,9 @@ return restored > 0;
                     setActiveConversationId(turn.conversationId || activeConversationId || newUuid());
                     // With the tree engine the bubble gains a `< 1/N >` switcher
                     // once its siblings are known.
+                    if (bubble && turn.messageId) {
+                        bubble.element.dataset.messageId = turn.messageId;
+                    }
                     if (window.ChatBotChats && bubble && turn.messageId) {
                         window.ChatBotChats.decorate(bubble.element, turn);
                     }
@@ -3641,9 +3664,14 @@ return restored > 0;
                         + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><path d="M3 9h18M9 21V9"/></svg> Canvas</button>'
                     : '';
 
+                const reportAction = role === 'assistant'
+                    ? '<button class="btn-msg-action" type="button" data-action="report" aria-label="Report this response">'
+                        + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg> Report</button>'
+                    : '';
+
                 const actions = role === 'user'
                     ? copyAction + editAction
-                    : copyAction + speakAction + canvasAction + regenerateAction + likeAction + dislikeAction;
+                    : copyAction + speakAction + canvasAction + regenerateAction + likeAction + dislikeAction + reportAction;
 
                 // Format waktu pesan (HH:mm) untuk ditampilkan di setiap bubble
                 var msgTime = '';
@@ -3710,10 +3738,23 @@ return restored > 0;
                 if (likeBtn) likeBtn.addEventListener('click', function() {
                     likeBtn.classList.toggle('active');
                     if (dislikeBtn) dislikeBtn.classList.remove('active');
+                    if (msg.dataset.messageId && window.ChatBotFeedback) {
+                        window.ChatBotFeedback.submitRating(likeBtn.classList.contains('active') ? 'like' : 'dislike', msg.dataset.messageId);
+                    }
                 });
                 if (dislikeBtn) dislikeBtn.addEventListener('click', function() {
                     dislikeBtn.classList.toggle('active');
                     if (likeBtn) likeBtn.classList.remove('active');
+                    if (msg.dataset.messageId && window.ChatBotFeedback) {
+                        window.ChatBotFeedback.submitRating(dislikeBtn.classList.contains('active') ? 'dislike' : 'like', msg.dataset.messageId);
+                    }
+                });
+
+                const reportBtn = msg.querySelector('[data-action="report"]');
+                if (reportBtn) reportBtn.addEventListener('click', function() {
+                    if (window.ChatBotFeedback) {
+                        window.ChatBotFeedback.openReport(msg.dataset.messageId || '');
+                    }
                 });
 
                 // Open in Canvas hands the reply to the document editor.
@@ -5081,6 +5122,11 @@ function applyTheme() {
                 // through the public bridge (deep links, the usage shortcut)
                 // used to leave the placeholders unresolved forever.
                 if (key === 'usage' || key === 'analytics') refreshUsageStats();
+                // Server-backed sections load on demand, not at boot: an account
+                // that never opens them never pays for the requests.
+                if (key === 'integrations' && window.ChatBotIntegrations) window.ChatBotIntegrations.load();
+                if (key === 'subscription' && window.ChatBotBilling) window.ChatBotBilling.load();
+                if (key === 'help-feedback' && window.ChatBotFeedback) window.ChatBotFeedback.load();
             };
 
             // Sidebar footer gear button - quick access to the Safety panel.

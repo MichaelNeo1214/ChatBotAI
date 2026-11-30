@@ -120,6 +120,22 @@ searchRouter.post('/web', searchLimiter, async (req, res, next) => {
       mode,
       dateRange,
       results: outcome.results,
+      // Image mode gets its own list so a client does not have to filter by
+      // `imageUrl !== null` to render a gallery.
+      ...(mode === 'images'
+        ? {
+            images: outcome.results
+              .filter((result) => result.imageUrl !== null)
+              .map((result) => ({
+                title: result.title,
+                imageUrl: result.imageUrl,
+                thumbnailUrl: result.thumbnailUrl ?? result.imageUrl,
+                sourceUrl: result.pageUrl ?? result.url,
+                domain: result.domain,
+                source: result.source,
+              })),
+          }
+        : {}),
       adapters: outcome.adapters,
       // A partial failure is normal (one provider down); report it without
       // failing the whole search.
@@ -159,6 +175,55 @@ searchRouter.post('/url-reader', searchLimiter, async (req, res, next) => {
       return;
     }
     next(error);
+  }
+});
+
+/**
+ * GET /api/search/image?url=...
+ *
+ * Same-origin image proxy for image search results. The CSP keeps
+ * `img-src 'self'`, so a thumbnail from a results provider could not be loaded
+ * directly. The URL passes the same SSRF guard as every other outbound fetch,
+ * the response must be an image, and the size is capped.
+ */
+searchRouter.get('/image', searchLimiter, async (req, res) => {
+  const raw = typeof req.query['url'] === 'string' ? req.query['url'] : '';
+  if (raw === '' || raw.length > 2048) {
+    res.status(400).end();
+    return;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    res.status(400).end();
+    return;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    res.status(400).end();
+    return;
+  }
+
+  try {
+    const fetched = await fetchPublicUrl(parsed.toString(), {
+      guard: createHostnameGuard(),
+      maxBytes: 3 * 1024 * 1024,
+      timeoutMs: 8000,
+      maxRedirects: 2,
+    });
+    const type = (fetched.response.headers.get('content-type') ?? '').toLowerCase();
+    if (!type.startsWith('image/')) {
+      res.status(415).end();
+      return;
+    }
+    res.setHeader('Content-Type', type.split(';')[0] ?? 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
+    res.status(200).end(Buffer.from(fetched.body));
+  } catch {
+    // A broken thumbnail is not worth an error page; the card removes itself.
+    res.status(404).end();
   }
 });
 

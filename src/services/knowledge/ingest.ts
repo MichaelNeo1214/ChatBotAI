@@ -31,6 +31,7 @@ import {
   type UploadedFileRow,
 } from '../../db/repositories/knowledge.ts';
 import { HttpError } from '../../middleware/errors.ts';
+import { assertFileQuota } from '../billing/quota.ts';
 import { isDemoProvider } from '../../providers/index.ts';
 import { deleteBlobs, readBlob, readJsonBlob, saveBlob, saveJsonBlob } from '../files/blob-store.ts';
 import {
@@ -249,6 +250,10 @@ export async function ingestUpload(input: IngestInput): Promise<IngestOutcome> {
     throw new HttpError(400, validation.error, { code: validation.code });
   }
   const detected = validation.file;
+
+  // Plan limits are checked before the blob or row is written, so a rejected
+  // upload leaves no half-created record behind.
+  assertFileQuota(input.userId, input.bytes.length);
 
   const verdict = await scanUpload(
     { filename: input.filename, extension: detected.extension, bytes: input.bytes },

@@ -48,6 +48,11 @@ import { createConversation, getConversation } from '../db/repositories/conversa
 import { HttpError, badRequest, notFound } from '../middleware/errors.ts';
 import { rateLimit } from '../middleware/rate-limit.ts';
 import { resolveAssistantContext } from '../services/assistants/prompt.ts';
+import {
+  installAssistant,
+  installTemplate,
+  searchMarketplace,
+} from '../services/assistants/marketplace.ts';
 import { TOOL_REGISTRY, isToolKey, toolAvailability } from '../services/tools/registry.ts';
 import { recordActivity } from '../services/activity.ts';
 
@@ -268,6 +273,71 @@ assistantsRouter.post('/', LIMITER, (req, res, next) => {
 
     res.status(201).json({ assistant: publicAssistant(stored, userId) });
   } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * GET /api/assistants/marketplace
+ *
+ * Public catalogue: curated templates plus assistants other accounts published.
+ * Search and category filters are applied before the response is built.
+ */
+assistantsRouter.get('/marketplace', LIMITER, (req, res, next) => {
+  try {
+    const userId = requireUser(req);
+    const query = typeof req.query['q'] === 'string' ? req.query['q'].slice(0, 120) : undefined;
+    const category = typeof req.query['category'] === 'string' ? req.query['category'] : undefined;
+    const limitRaw = typeof req.query['limit'] === 'string' ? Number.parseInt(req.query['limit'], 10) : undefined;
+    const items = searchMarketplace({
+      userId,
+      ...(query !== undefined ? { query } : {}),
+      ...(category !== undefined ? { category } : {}),
+      ...(limitRaw !== undefined && Number.isFinite(limitRaw) ? { limit: limitRaw } : {}),
+    });
+    res.json({ items, total: items.length, categories: ASSISTANT_CATEGORIES });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * POST /api/assistants/:id/install
+ *
+ * Installs either a curated template (`tpl_...`) or a published assistant by
+ * cloning it into the caller's private library. Idempotent for templates.
+ */
+assistantsRouter.post('/:id/install', LIMITER, (req, res, next) => {
+  try {
+    const userId = requireUser(req);
+    const id = req.params['id'] as string;
+
+    const outcome = id.startsWith('tpl_') ? installTemplate({ templateId: id, userId }) : installAssistant({ assistantId: id, userId });
+
+    const stored = getAssistantRaw(outcome.assistant.id);
+    if (!stored) throw notFound('Assistant not found');
+
+    if (outcome.created) {
+      recordActivity({
+        userId,
+        type: 'assistant_installed',
+        title: `Installed assistant "${stored.name}"`,
+        entityType: 'assistant',
+        entityId: stored.id,
+        actionUrl: '/assistants',
+        metadata: { source: id.startsWith('tpl_') ? 'marketplace_template' : 'marketplace_assistant' },
+      });
+    }
+
+    res.status(outcome.created ? 201 : 200).json({
+      assistant: publicAssistant(stored, userId),
+      created: outcome.created,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === 'not_found') {
+      next(notFound('Marketplace item not found'));
+      return;
+    }
     next(error);
   }
 });

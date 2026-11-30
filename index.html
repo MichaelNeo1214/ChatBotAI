@@ -116,13 +116,30 @@
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                         <span data-i18n="menuProfile">Profile</span>
                     </button>
+                    <button class="user-menu-item" id="menuDeveloper" role="menuitem" type="button" hidden>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                        <span>Developer portal</span>
+                    </button>
+                    <button class="user-menu-item" id="menuAdmin" role="menuitem" type="button" hidden>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+                        <span>Admin dashboard</span>
+                    </button>
                     <button class="user-menu-item" id="menuSettings" role="menuitem" type="button">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                         <span data-i18n="menuSettings">Settings</span>
                     </button>
+                    <button class="user-menu-item" id="menuSubscription" role="menuitem" type="button">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                        <span>Subscription &amp; Usage</span>
+                    </button>
+                    <button class="user-menu-item" id="menuHelpFeedback" role="menuitem" type="button">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="9" y1="10" x2="15" y2="10"/></svg>
+                        <span>Help &amp; Feedback</span>
+                        <span class="changelog-dot" id="changelogBadge" hidden aria-label="New release notes"></span>
+                    </button>
                     <button class="user-menu-item" id="menuHelp" role="menuitem" type="button">
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                        <span data-i18n="menuHelp">Help</span>
+                        <span data-i18n="menuHelp">Help chat</span>
                     </button>
                     <button class="user-menu-item danger" id="menuSignOut" role="menuitem" type="button" hidden>
                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -211,6 +228,8 @@
                         <button class="quick-action" data-i18n="qa3">What are the best practices for React?</button>
                         <button class="quick-action" data-i18n="qa4">Help me debug this code</button>
                     </div>
+                    <div class="cms-announcement" id="homeAnnouncement" hidden></div>
+                    <div class="cms-suggestions" id="homeSuggestions"></div>
                 </div>
 
                 <!-- Assistant banner (Section 9.1): shown when a custom assistant governs the thread -->
@@ -326,6 +345,7 @@
                         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                     </button>
                 </header>
+                <div class="ws-images" id="searchImageResults" hidden aria-label="Image results"></div>
                 <ol class="ws-cards" id="searchResults"></ol>
             </div>
 
@@ -1157,6 +1177,9 @@
                     <li class="settings-menu-item" data-title="Model &amp; Behaviour" data-panel="behaviour"><i class="fa-solid fa-sliders"></i> Model &amp; Behaviour</li>
                     <li class="settings-menu-item" data-title="Voice" data-panel="voice"><i class="fa-solid fa-microphone"></i> Voice</li>
                     <li class="settings-menu-item" data-title="Data &amp; privacy" data-panel="data-privacy"><i class="fa-solid fa-shield-halved"></i> Data &amp; privacy</li>
+                    <li class="settings-menu-item" data-title="Integrations" data-panel="integrations"><i class="fa-solid fa-plug"></i> Integrations</li>
+                    <li class="settings-menu-item" data-title="Subscription &amp; Usage" data-panel="subscription"><i class="fa-solid fa-credit-card"></i> Subscription &amp; Usage</li>
+                    <li class="settings-menu-item" data-title="Help &amp; Feedback" data-panel="help-feedback"><i class="fa-regular fa-circle-question"></i> Help &amp; Feedback</li>
                     <li class="settings-menu-item" data-title="Usage" data-panel="usage"><i class="fa-solid fa-chart-simple"></i> Usage</li>
                     <li class="settings-menu-item" data-title="Analytics" data-panel="analytics"><i class="fa-solid fa-chart-line"></i> Analytics</li>
                     <li class="settings-menu-item" data-title="Safety" data-panel="safety"><i class="fa-solid fa-shield-halved"></i> Safety</li>
@@ -1172,6 +1195,7 @@
         <span class="setting-label">Appearance</span>
         <div class="select-wrapper">
           <select class="custom-select" id="appearanceSelect">
+            <option value="System">System</option>
             <option value="Dark">Dark</option>
             <option value="Light">Light</option>
           </select>
@@ -1651,6 +1675,10 @@
         <span class="setting-label">Delete account</span>
         <button class="btn danger" id="btnDeleteAccount" type="button">Delete account</button>
       </div>
+
+      <h3 class="settings-subhead">Retention &amp; encryption</h3>
+      <div class="setting-desc" id="retentionPolicySummary">Loading the retention policy…</div>
+      <div class="admin-list" id="retentionPolicyList"></div>
     </div>
     <!-- VOICE -->
     <div class="settings-panel" data-panel="voice">
@@ -1705,7 +1733,174 @@
       <div class="setting-desc" id="voiceSupportNote">Read aloud uses the browser voice until an audio provider is configured.</div>
     </div>
 
-<!-- USAGE -->
+<!-- INTEGRATIONS -->
+    <div class="settings-panel" data-panel="integrations">
+      <h2>Integrations &amp; Connectors</h2>
+      <div class="setting-desc settings-intro">
+        Connect the tools you already use. The assistant can only read the folders, repositories,
+        calendars, mailboxes and channels you approve, and every request is logged. Tokens and
+        secrets are encrypted at rest.
+      </div>
+      <div class="integration-toolbar">
+        <button class="btn" type="button" id="integrationsRefresh">
+          <i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh connections
+        </button>
+        <span class="integration-status" id="integrationsStatus" role="status" aria-live="polite">Loading…</span>
+      </div>
+      <div class="integration-grid" id="integrationsGrid" aria-label="Available integrations"></div>
+
+      <section class="integration-logs" id="integrationLogsPanel" hidden aria-labelledby="integrationLogsTitle">
+        <div class="integration-logs-head">
+          <h3 id="integrationLogsTitle">Connection logs</h3>
+          <button class="btn btn-quiet" type="button" id="integrationLogsClose" aria-label="Close connection logs">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+        <ul class="integration-log-list" id="integrationLogsList"></ul>
+      </section>
+    </div>
+
+    <!-- SUBSCRIPTION & USAGE -->
+    <div class="settings-panel" data-panel="subscription">
+      <h2>Subscription &amp; Usage</h2>
+      <div class="setting-desc settings-intro">
+        Usage is measured from your own account. Platform-free tokens and your own API key are
+        counted separately, and limits follow the plan you are on.
+      </div>
+
+      <div class="billing-plan-row">
+        <div>
+          <span class="setting-label">Current plan</span>
+          <div class="billing-plan-name" id="billingPlanName">Free</div>
+          <div class="setting-desc" id="billingPlanMeta">Loading your plan…</div>
+        </div>
+        <div class="billing-plan-actions">
+          <button class="btn" type="button" id="billingManageCancel" hidden>Cancel plan</button>
+          <button class="btn" type="button" id="billingRenew" hidden>Renew</button>
+        </div>
+      </div>
+
+      <div class="usage-card-grid" id="usageSummaryCards">
+        <div class="usage-card"><span class="usage-card-label">Prompts</span><strong id="usagePrompts">—</strong></div>
+        <div class="usage-card"><span class="usage-card-label">Conversations</span><strong id="usageConversations">—</strong></div>
+        <div class="usage-card"><span class="usage-card-label">Input tokens</span><strong id="usageInputTokens">—</strong></div>
+        <div class="usage-card"><span class="usage-card-label">Output tokens</span><strong id="usageOutputTokens">—</strong></div>
+        <div class="usage-card"><span class="usage-card-label">Platform Free tokens</span><strong id="usagePlatformTokens">—</strong></div>
+        <div class="usage-card"><span class="usage-card-label">Your BYOK tokens</span><strong id="usageByokTokens">—</strong></div>
+        <div class="usage-card"><span class="usage-card-label">Images</span><strong id="usageImages">—</strong></div>
+        <div class="usage-card"><span class="usage-card-label">Web searches</span><strong id="usageSearches">—</strong></div>
+        <div class="usage-card"><span class="usage-card-label">Estimated cost</span><strong id="usageCost">—</strong></div>
+      </div>
+
+      <div class="quota-block">
+        <div class="quota-row">
+          <span>Daily platform messages</span><span id="quotaDailyLabel">—</span>
+          <div class="usage-bar-track"><div class="usage-bar-fill" id="quotaDailyBar"></div></div>
+        </div>
+        <div class="quota-row">
+          <span>Monthly tokens</span><span id="quotaMonthlyLabel">—</span>
+          <div class="usage-bar-track"><div class="usage-bar-fill" id="quotaMonthlyBar"></div></div>
+        </div>
+        <div class="quota-row">
+          <span>Generated images</span><span id="quotaImagesLabel">—</span>
+          <div class="usage-bar-track"><div class="usage-bar-fill" id="quotaImagesBar"></div></div>
+        </div>
+        <div class="setting-desc" id="quotaDetail">Loading quota…</div>
+      </div>
+
+      <div class="billing-heading-row">
+        <h3>Plans</h3>
+        <div class="cycle-toggle" role="group" aria-label="Billing cycle">
+          <button class="cycle-btn active" type="button" id="billingCycleMonthly" aria-pressed="true">Monthly</button>
+          <button class="cycle-btn" type="button" id="billingCycleYearly" aria-pressed="false">Yearly</button>
+        </div>
+      </div>
+      <div class="plan-grid" id="plansGrid" role="list"></div>
+
+      <div class="billing-heading-row"><h3>Payment history</h3></div>
+      <div class="table-scroll">
+        <table class="billing-table">
+          <caption class="sr-only">Payment history</caption>
+          <thead><tr><th scope="col">Invoice</th><th scope="col">Date</th><th scope="col">Amount</th><th scope="col">Status</th><th scope="col">Download</th></tr></thead>
+          <tbody id="paymentsTableBody"><tr><td colspan="5">No payments yet.</td></tr></tbody>
+        </table>
+      </div>
+      <p class="setting-desc" id="billingPaymentNotice">No payment provider is connected; subscription entries are recorded locally.</p>
+    </div>
+
+    <!-- HELP & FEEDBACK -->
+    <div class="settings-panel" data-panel="help-feedback">
+      <h2>Help &amp; Feedback</h2>
+      <div class="setting-desc settings-intro" id="feedbackPrivacyNote">
+        Tell us when an answer is wrong, harmful or broken. Feedback is stored on this deployment
+        for quality review and is not used to train third-party models unless you opt in.
+      </div>
+
+      <section class="feedback-section" aria-labelledby="feedbackFormTitle">
+        <h3 id="feedbackFormTitle">Send feedback</h3>
+        <label class="feedback-label" for="feedbackCategory">What went wrong?</label>
+        <select class="custom-select" id="feedbackCategory">
+          <option value="incorrect_info">Incorrect information</option>
+          <option value="harmful_content">Harmful content</option>
+          <option value="technical_issue">Technical issue</option>
+          <option value="bug_report">Bug report</option>
+          <option value="feature_request">Feature request</option>
+        </select>
+        <label class="feedback-label" for="feedbackScore">Answer quality (1–5, optional)</label>
+        <select class="custom-select" id="feedbackScore">
+          <option value="">No score</option>
+          <option value="1">1 — Very bad</option>
+          <option value="2">2 — Bad</option>
+          <option value="3">3 — Okay</option>
+          <option value="4">4 — Good</option>
+          <option value="5">5 — Excellent</option>
+        </select>
+        <label class="feedback-label" for="feedbackReason">Reason</label>
+        <input type="text" class="settings-input" id="feedbackReason" maxlength="500" placeholder="One line describing the problem">
+        <label class="feedback-label" for="feedbackComment">Details (optional)</label>
+        <textarea class="settings-input" id="feedbackComment" rows="4" maxlength="2000" placeholder="What happened, and what did you expect?"></textarea>
+        <div class="feedback-actions">
+          <button class="btn primary" type="button" id="feedbackSubmit">Send feedback</button>
+          <button class="btn" type="button" id="openReportDrawer">Report a specific message</button>
+        </div>
+        <div class="feedback-status" id="feedbackStatus" role="status" aria-live="polite"></div>
+      </section>
+
+      <section class="feedback-section" aria-labelledby="qualityTitle">
+        <h3 id="qualityTitle">Model quality on your feedback</h3>
+        <div class="quality-stats" id="qualityStats">Loading…</div>
+        <ul class="quality-model-list" id="modelQualityList"></ul>
+      </section>
+
+      <section class="feedback-section" aria-labelledby="suggestionsTitle">
+        <h3 id="suggestionsTitle">Bug &amp; feature portal</h3>
+        <form class="suggestion-form" id="suggestionForm">
+          <label class="feedback-label" for="suggestionType">Type</label>
+          <select class="custom-select" id="suggestionType">
+            <option value="feature">Feature request</option>
+            <option value="bug">Bug</option>
+            <option value="improvement">Improvement</option>
+          </select>
+          <label class="feedback-label" for="suggestionTitle">Title</label>
+          <input type="text" class="settings-input" id="suggestionTitle" maxlength="140" required placeholder="Short summary">
+          <label class="feedback-label" for="suggestionBody">Details</label>
+          <textarea class="settings-input" id="suggestionBody" rows="3" maxlength="4000" placeholder="What would you like to see?"></textarea>
+          <div class="feedback-actions">
+            <button class="btn primary" type="submit" id="suggestionSubmit">Post suggestion</button>
+            <button class="btn" type="button" id="suggestionsRefresh">Refresh list</button>
+          </div>
+        </form>
+        <ul class="suggestion-list" id="suggestionsList"></ul>
+      </section>
+
+      <section class="feedback-section" aria-labelledby="whatsNewTitle">
+        <h3 id="whatsNewTitle">What's New</h3>
+        <button class="btn" type="button" id="openChangelog">Open changelog</button>
+      </section>
+    </div>
+
+
+    <!-- USAGE -->
     <div class="settings-panel" data-panel="usage">
       <h2>Usage</h2>
       <div class="setting-desc settings-intro">Counted from the conversations stored in this browser. Nothing is measured on a server.</div>
@@ -1802,6 +1997,40 @@
         <span class="setting-label">Email</span>
         <span class="setting-desc" id="accountEmail">Not signed in</span>
       </div>
+      <div class="setting-row">
+        <span class="setting-label">Email verification</span>
+        <span class="setting-desc" id="accountVerifyStatus">Sign in to verify your email.</span>
+      </div>
+      <div class="setting-row">
+        <span class="setting-label">Send verification link</span>
+        <button class="btn" id="btnVerifyEmail" type="button">Send link</button>
+      </div>
+      <div class="setting-desc" id="verifyEmailResult" hidden></div>
+
+      <h3 class="settings-subhead">Two-factor authentication</h3>
+      <div class="setting-desc settings-intro">Optional TOTP codes from any authenticator app. Backup codes are shown once when you enable it.</div>
+      <div class="setting-row">
+        <span class="setting-label">Authenticator app</span>
+        <span class="setting-desc" id="accountMfaStatus">Off</span>
+      </div>
+      <div class="setting-row-actions">
+        <button class="btn" id="btnMfaSetup" type="button">Set up MFA</button>
+      </div>
+      <div id="mfaSetupBox" hidden>
+        <div class="setting-desc" id="mfaSecret"></div>
+        <div class="setting-desc" id="mfaOtpauth"></div>
+        <div class="setting-desc" id="mfaBackupCodes"></div>
+        <label class="settings-label" for="mfaCodeInput">Code from the app</label>
+        <input id="mfaCodeInput" class="settings-input" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+        <button class="btn primary" id="btnMfaEnable" type="button">Enable MFA</button>
+      </div>
+      <form class="mfa-disable-form" id="mfaDisableForm">
+        <label class="settings-label" for="mfaPasswordInput">Password (required to disable)</label>
+        <input id="mfaPasswordInput" class="settings-input" type="password" autocomplete="off">
+        <button class="btn danger" id="btnMfaDisable" type="submit">Disable MFA</button>
+      </form>
+      <div class="setting-desc" id="mfaMessage" hidden></div>
+
       <div class="setting-row">
         <span class="setting-label">Sign out of all devices</span>
         <button class="btn" id="btnSignOutAll" type="button">Sign out everywhere</button>
@@ -2225,6 +2454,7 @@
         <div class="project-toolbar">
             <input type="search" id="assistantSearch" class="memory-search" placeholder="Search assistants"
                 aria-label="Search assistants" autocomplete="off">
+            <button class="btn" id="assistantMarketplace" type="button">Marketplace</button>
             <button class="btn primary" id="assistantNew" type="button">New assistant</button>
         </div>
 
@@ -2250,6 +2480,25 @@
 
         <ul class="memory-list project-list" id="assistantsList" aria-live="polite"></ul>
         <div class="memory-empty" id="assistantsEmpty" hidden>No assistants match this view yet.</div>
+
+        <section class="marketplace-panel" id="assistantMarketplacePanel" hidden aria-label="Assistant marketplace">
+            <div class="project-toolbar">
+                <input type="search" id="marketplaceSearch" class="memory-search" placeholder="Search the marketplace" aria-label="Search the marketplace" autocomplete="off">
+                <select id="marketplaceCategory" class="memory-select" aria-label="Marketplace category">
+                    <option value="all">All categories</option>
+                    <option value="coding">Coding</option>
+                    <option value="study">Study</option>
+                    <option value="writing">Writing</option>
+                    <option value="data_analyst">Data Analyst</option>
+                    <option value="research">Research</option>
+                    <option value="business">Business</option>
+                    <option value="general">General</option>
+                </select>
+                <button class="btn" id="marketplaceClose" type="button">Close</button>
+            </div>
+            <ul class="memory-list project-list" id="marketplaceList" aria-live="polite"></ul>
+            <div class="memory-empty" id="marketplaceEmpty" hidden>No marketplace items match that search.</div>
+        </section>
 
         <section class="project-detail" id="assistantDetail" hidden aria-label="Assistant detail">
             <div class="project-detail-head">
@@ -2483,6 +2732,308 @@ South,Feb,1400</textarea>
     <script src="js/global-search.js"></script>
     <script src="js/assistants.js"></script>
     <script src="js/tools-sandbox.js"></script>
+<script src="js/integrations.js"></script>
+<script src="js/billing-feedback.js"></script>
+    <!-- Admin dashboard (Sections 22.1–22.5): users, providers, monitoring, CMS, flags. -->
+    <div class="drawer-overlay admin-drawer" id="adminDrawer" hidden>
+      <div class="drawer-card admin-card" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
+        <div class="drawer-head admin-head">
+          <h2 id="adminTitle">Admin dashboard</h2>
+          <span class="admin-role" id="adminRole"></span>
+          <button class="btn btn-quiet" type="button" id="adminRefresh">
+            <i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh
+          </button>
+          <button class="btn btn-quiet" type="button" id="adminClose" aria-label="Close admin dashboard">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="admin-tabs" role="tablist" aria-label="Admin sections">
+          <button class="admin-tab active" type="button" role="tab" aria-selected="true" data-admin-tab="users">Users</button>
+          <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="providers">Providers &amp; models</button>
+          <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="monitoring">Monitoring</button>
+          <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="analytics">Advanced analytics</button>
+          <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="cms">CMS</button>
+          <button class="admin-tab" type="button" role="tab" aria-selected="false" data-admin-tab="flags">Feature flags</button>
+        </div>
+        <div class="admin-body" id="adminBody">
+          <section class="admin-panel active" data-admin-panel="users">
+            <div class="admin-toolbar">
+              <input type="search" id="adminUserSearch" class="settings-input" placeholder="Search name or email" aria-label="Search users">
+              <select id="adminUserRole" class="custom-select" aria-label="Filter by role">
+                <option value="all">All roles</option>
+                <option value="user">Users</option>
+                <option value="admin">Admins</option>
+                <option value="superadmin">Superadmins</option>
+              </select>
+              <button class="btn" type="button" id="adminUserApply">Search</button>
+            </div>
+            <div class="admin-stats" id="adminUserStats"></div>
+            <div class="admin-list" id="adminUsersList"></div>
+          </section>
+          <section class="admin-panel" data-admin-panel="providers">
+            <div class="admin-grid">
+              <form class="admin-form" id="adminProviderForm">
+                <h3>Add provider</h3>
+                <label class="admin-field">Name<input id="adminProviderName" class="settings-input" required></label>
+                <label class="admin-field">Slug<input id="adminProviderSlug" class="settings-input" required placeholder="openrouter"></label>
+                <label class="admin-field">Base URL<input id="adminProviderBaseUrl" class="settings-input" required placeholder="https://openrouter.ai/api/v1"></label>
+                <label class="admin-field">API key<input id="adminProviderKey" class="settings-input" type="password" autocomplete="off"></label>
+                <label class="admin-check"><input type="checkbox" id="adminProviderFreePool"> Platform free pool</label>
+                <button class="btn primary" type="submit">Save provider</button>
+              </form>
+              <form class="admin-form" id="adminModelForm">
+                <h3>Add model</h3>
+                <label class="admin-field">Provider<select id="adminModelProvider" class="custom-select"></select></label>
+                <label class="admin-field">Model id<input id="adminModelIdentifier" class="settings-input" required placeholder="openai/gpt-4o-mini"></label>
+                <label class="admin-field">Display name<input id="adminModelName" class="settings-input" required></label>
+                <label class="admin-field">Context window<input id="adminModelContext" class="settings-input" type="number" min="1" value="128000"></label>
+                <label class="admin-check"><input type="checkbox" id="adminModelDefault"> Default model</label>
+                <button class="btn primary" type="submit">Save model</button>
+              </form>
+            </div>
+            <h3>Providers</h3>
+            <div class="admin-list" id="adminProvidersList"></div>
+            <h3>Models</h3>
+            <div class="admin-list" id="adminModelsList"></div>
+          </section>
+          <section class="admin-panel" data-admin-panel="monitoring">
+            <div class="admin-stats" id="adminMonitorStats"></div>
+            <h3>Network usage</h3>
+            <div class="admin-list" id="adminNetworkUsage"></div>
+            <h3>Database backups</h3>
+            <div class="admin-list" id="adminBackupsList"></div>
+            <button class="btn" id="adminBackupNow" type="button">Create backup now</button>
+            <div class="admin-grid">
+              <div><h3>Alerts</h3><div class="admin-list" id="adminAlertsList"></div></div>
+              <div><h3>Logs</h3><div class="admin-list" id="adminLogsList"></div></div>
+            </div>
+          </section>
+          <section class="admin-panel" data-admin-panel="analytics">
+            <div class="admin-stats" id="adminAdvancedStats"></div>
+            <h3>Error rate and request trends</h3>
+            <div class="admin-list" id="adminAdvancedThresholds"></div>
+            <div class="admin-list" id="adminAdvancedTrends"></div>
+            <h3>Model usage</h3>
+            <div class="admin-list" id="adminAdvancedModels"></div>
+            <h3>Anomaly windows</h3>
+            <div class="admin-list" id="adminAdvancedAnomalies"></div>
+          </section>
+          <section class="admin-panel" data-admin-panel="cms">
+            <form class="admin-form" id="adminCmsForm">
+              <h3>New content</h3>
+              <label class="admin-field">Kind
+                <select id="adminCmsKind" class="custom-select">
+                  <option value="announcement">Announcement</option>
+                  <option value="suggested_prompt">Suggested prompt</option>
+                  <option value="default_prompt">Default prompt</option>
+                  <option value="onboarding">Onboarding</option>
+                  <option value="help_article">Help article</option>
+                  <option value="policy">Policy</option>
+                  <option value="category">Category</option>
+                </select>
+              </label>
+              <label class="admin-field">Slug<input id="adminCmsSlug" class="settings-input" required></label>
+              <label class="admin-field">Title<input id="adminCmsTitle" class="settings-input" required></label>
+              <label class="admin-field">Body<textarea id="adminCmsBody" class="settings-input" rows="3"></textarea></label>
+              <label class="admin-field">Status
+                <select id="adminCmsStatus" class="custom-select">
+                  <option value="published">Published</option>
+                  <option value="draft">Draft</option>
+                  <option value="archived">Archived</option>
+                </select>
+              </label>
+              <button class="btn primary" type="submit">Publish content</button>
+            </form>
+            <div class="admin-list" id="adminCmsList"></div>
+            <h3>Featured assistants</h3>
+            <div class="admin-list" id="adminFeaturedList"></div>
+            <form class="admin-form" id="adminFeatureForm">
+              <h3>Feature an assistant</h3>
+              <label class="admin-field">Assistant id<input id="adminFeatureAssistantId" class="settings-input" required></label>
+              <label class="admin-field">Category<input id="adminFeatureCategory" class="settings-input" placeholder="productivity"></label>
+              <button class="btn primary" type="submit">Feature assistant</button>
+            </form>
+          </section>
+          <section class="admin-panel" data-admin-panel="flags">
+            <div class="admin-list" id="adminFlagsList"></div>
+            <form class="admin-form" id="adminOverrideForm">
+              <h3>Add override</h3>
+              <label class="admin-field">Flag<select id="adminOverrideFlag" class="custom-select"></select></label>
+              <label class="admin-field">Scope
+                <select id="adminOverrideScope" class="custom-select">
+                  <option value="user">User</option>
+                  <option value="plan">Plan</option>
+                </select>
+              </label>
+              <label class="admin-field">Scope id<input id="adminOverrideScopeId" class="settings-input" required placeholder="user id or plan tier"></label>
+              <label class="admin-field">Value
+                <select id="adminOverrideEnabled" class="custom-select">
+                  <option value="true">On</option>
+                  <option value="false">Off</option>
+                </select>
+              </label>
+              <button class="btn primary" type="submit">Save override</button>
+            </form>
+            <div class="admin-list" id="adminOverridesList"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- Developer portal (Section 25): keys, logs, tools, webhooks, playground, docs. -->
+    <div class="drawer-overlay admin-drawer" id="developerDrawer" hidden>
+      <div class="drawer-card admin-card" role="dialog" aria-modal="true" aria-labelledby="devTitle">
+        <div class="drawer-head admin-head">
+          <h2 id="devTitle">Developer portal</h2>
+          <span class="admin-role" id="devPlan"></span>
+          <button class="btn btn-quiet" type="button" id="devClose" aria-label="Close developer portal">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="admin-tabs" role="tablist" aria-label="Developer sections">
+          <button class="admin-tab active" type="button" role="tab" aria-selected="true" data-dev-tab="overview">Overview</button>
+          <button class="admin-tab" type="button" role="tab" aria-selected="false" data-dev-tab="keys">API keys</button>
+          <button class="admin-tab" type="button" role="tab" aria-selected="false" data-dev-tab="logs">Logs</button>
+          <button class="admin-tab" type="button" role="tab" aria-selected="false" data-dev-tab="tools">Custom tools</button>
+          <button class="admin-tab" type="button" role="tab" aria-selected="false" data-dev-tab="webhooks">Webhooks</button>
+          <button class="admin-tab" type="button" role="tab" aria-selected="false" data-dev-tab="playground">Playground</button>
+          <button class="admin-tab" type="button" role="tab" aria-selected="false" data-dev-tab="docs">Docs &amp; SDK</button>
+        </div>
+        <div class="admin-body" id="devBody">
+          <section class="admin-panel active" data-dev-panel="overview">
+            <div class="admin-stats" id="devStats"></div>
+            <p class="setting-desc">Base URL <code>/api/v1</code>. Every request uses <code>Authorization: Bearer cb_live_…</code>.</p>
+            <div class="admin-list" id="devUsage"></div>
+          </section>
+          <section class="admin-panel" data-dev-panel="keys">
+            <form class="admin-form" id="devKeyForm">
+              <h3>Create API key</h3>
+              <label class="admin-field">Name<input id="devKeyName" class="settings-input" placeholder="Production server"></label>
+              <button class="btn primary" type="submit">Create key</button>
+            </form>
+            <div class="dev-secret" id="devNewKey" hidden></div>
+            <div class="admin-list" id="devKeysList"></div>
+          </section>
+          <section class="admin-panel" data-dev-panel="logs">
+            <label class="admin-check"><input type="checkbox" id="devLogsErrors"> Errors only</label>
+            <div class="admin-list" id="devLogsList"></div>
+          </section>
+          <section class="admin-panel" data-dev-panel="tools">
+            <form class="admin-form" id="devToolForm">
+              <h3>Register custom tool</h3>
+              <label class="admin-field">Name<input id="devToolName" class="settings-input" required placeholder="lookup_order"></label>
+              <label class="admin-field">Endpoint URL<input id="devToolUrl" class="settings-input" required placeholder="https://api.example.com/orders"></label>
+              <label class="admin-field">Method
+                <select id="devToolMethod" class="custom-select"><option value="POST">POST</option><option value="GET">GET</option></select>
+              </label>
+              <label class="admin-field">Description<input id="devToolDescription" class="settings-input"></label>
+              <label class="admin-field">Parameters schema (JSON)<textarea id="devToolSchema" class="settings-input" rows="3">{&quot;type&quot;:&quot;object&quot;,&quot;properties&quot;:{&quot;order_id&quot;:{&quot;type&quot;:&quot;string&quot;}},&quot;required&quot;:[&quot;order_id&quot;]}</textarea></label>
+              <button class="btn primary" type="submit">Register tool</button>
+            </form>
+            <div class="admin-list" id="devToolsList"></div>
+          </section>
+          <section class="admin-panel" data-dev-panel="webhooks">
+            <form class="admin-form" id="devWebhookForm">
+              <h3>Add webhook</h3>
+              <label class="admin-field">Endpoint URL<input id="devWebhookUrl" class="settings-input" required placeholder="https://api.example.com/hooks/chatbot"></label>
+              <label class="admin-field">Events<input id="devWebhookEvents" class="settings-input" value="chat.completed" placeholder="chat.completed, task.executed"></label>
+              <button class="btn primary" type="submit">Add webhook</button>
+            </form>
+            <div class="dev-secret" id="devWebhookSecret" hidden></div>
+            <div class="admin-list" id="devWebhooksList"></div>
+          </section>
+          <section class="admin-panel" data-dev-panel="playground">
+            <div class="admin-form">
+              <label class="admin-field">Model<select id="devPlaygroundModel" class="custom-select"></select></label>
+              <label class="admin-field">Prompt<textarea id="devPlaygroundPrompt" class="settings-input" rows="4" placeholder="Ask the API something…"></textarea></label>
+              <button class="btn primary" type="button" id="devPlaygroundRun">Run request</button>
+            </div>
+            <pre class="dev-output" id="devPlaygroundOutput"></pre>
+          </section>
+          <section class="admin-panel" data-dev-panel="docs">
+            <div class="admin-list" id="devSdkList"></div>
+            <div class="admin-list" id="devDocs"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <script src="js/admin.js"></script>
+    <script src="js/developer-api.js"></script>
+    <!-- Account security: email verification, optional TOTP MFA, retention policy. -->
+    <script src="js/account-security.js"></script>
     <script src="js/script.js"></script>
+    <!-- Integration connect dialog -->
+    <div class="drawer-overlay" id="integrationModal" hidden>
+      <div class="drawer-card" role="dialog" aria-modal="true" aria-labelledby="integrationModalTitle">
+        <div class="drawer-head">
+          <h2 id="integrationModalTitle">Connect integration</h2>
+          <button class="btn btn-quiet" type="button" id="integrationModalClose" aria-label="Close connect dialog">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+        <form id="integrationForm">
+          <input type="hidden" id="integrationProvider">
+          <p class="setting-desc" id="integrationModalDescription"></p>
+          <div class="integration-fields" id="integrationFields"></div>
+          <label class="feedback-label" for="integrationResources">Approved resources (one per line)</label>
+          <textarea class="settings-input" id="integrationResources" rows="3" placeholder="folder id, owner/repo, channel id…"></textarea>
+          <label class="integration-check">
+            <input type="checkbox" id="integrationAllowAll"> Allow every resource this connection can see
+          </label>
+          <p class="setting-desc">Approving nothing means the assistant cannot read anything yet.</p>
+          <div class="feedback-status" id="integrationError" role="alert"></div>
+          <div class="feedback-actions">
+            <button class="btn primary" type="submit" id="integrationConnectSubmit">Connect</button>
+            <button class="btn" type="button" id="integrationCancel">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Message report dialog -->
+    <div class="drawer-overlay" id="reportDrawer" hidden>
+      <div class="drawer-card" role="dialog" aria-modal="true" aria-labelledby="reportDrawerTitle">
+        <div class="drawer-head">
+          <h2 id="reportDrawerTitle">Report this message</h2>
+          <button class="btn btn-quiet" type="button" id="reportDrawerClose" aria-label="Close report dialog">
+            <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+          </button>
+        </div>
+        <form id="reportForm">
+          <input type="hidden" id="reportMessageId">
+          <label class="feedback-label" for="reportCategory">Category</label>
+          <select class="custom-select" id="reportCategory">
+            <option value="incorrect_info">Incorrect information</option>
+            <option value="harmful_content">Harmful content</option>
+            <option value="technical_issue">Technical issue</option>
+            <option value="bug_report">Bug report</option>
+            <option value="feature_request">Feature request</option>
+          </select>
+          <label class="feedback-label" for="reportReason">What is wrong?</label>
+          <textarea class="settings-input" id="reportReason" rows="4" maxlength="2000" required placeholder="Describe the problem in your own words"></textarea>
+          <div class="feedback-status" id="reportStatus" role="status" aria-live="polite"></div>
+          <div class="feedback-actions">
+            <button class="btn primary" type="submit">Submit report</button>
+            <button class="btn" type="button" id="reportCancel">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- What's New drawer -->
+    <aside class="side-drawer" id="changelogDrawer" hidden role="dialog" aria-modal="true" aria-labelledby="changelogTitle">
+      <div class="drawer-head">
+        <h2 id="changelogTitle">What's New</h2>
+        <button class="btn btn-quiet" type="button" id="changelogClose" aria-label="Close changelog">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div class="changelog-list" id="changelogList"></div>
+      <div class="changelog-foot">
+        <button class="btn primary" type="button" id="changelogMarkSeen">Mark as read</button>
+      </div>
+    </aside>
+
 </body>
 </html>

@@ -14,7 +14,7 @@
    opened" with nothing to act on. */
 'use strict';
 
-const CACHE_NAME = 'chatbotai-static-v12';
+const CACHE_NAME = 'chatbotai-static-v15';
 const OFFLINE_URL = '/index.html';
 
 // Everything is served from this origin (see vendor/). Nothing here needs a
@@ -44,6 +44,11 @@ const PRECACHE_URLS = [
   '/js/global-search.js',
   '/js/assistants.js',
   '/js/tools-sandbox.js',
+  '/js/integrations.js',
+  '/js/billing-feedback.js',
+  '/js/admin.js',
+  '/js/developer-api.js',
+  '/js/account-security.js',
   '/js/script.js',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
@@ -147,5 +152,60 @@ self.addEventListener('fetch', function (event) {
       }
       return new Response('Offline', { status: 504, statusText: 'Offline' });
     }
+  })());
+});
+
+/*
+ * Web Push (Sections 7.3 and 19.1).
+ *
+ * The payload is the JSON the server encrypted ({ title, body, url, tag }). A
+ * malformed payload still shows a generic notification rather than throwing in
+ * the service worker, because an unhandled error here means no notification at
+ * all and nothing the user can act on.
+ */
+self.addEventListener('push', function (event) {
+  var payload = {};
+  if (event.data) {
+    try {
+      payload = event.data.json();
+    } catch (e) {
+      try { payload = { body: event.data.text() }; } catch (ignored) { payload = {}; }
+    }
+  }
+
+  var title = payload.title || 'ChatBotAI';
+  var options = {
+    body: payload.body || 'You have a new notification.',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag: payload.tag || 'chatbotai',
+    data: { url: payload.url || '/' }
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+/*
+ * Focus an existing tab on the notification's URL, or open one. A notification
+ * click must always do something, so a missing client is handled explicitly
+ * instead of leaving the user on the same page wondering what happened.
+ */
+self.addEventListener('notificationclick', function (event) {
+  event.notification.close();
+  var target = (event.notification.data && event.notification.data.url) || '/';
+
+  event.waitUntil((async function () {
+    var clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (var i = 0; i < clients.length; i += 1) {
+      var client = clients[i];
+      if ('focus' in client) {
+        await client.focus();
+        if ('navigate' in client) {
+          try { await client.navigate(target); } catch (e) { /* cross-origin or detached */ }
+        }
+        return;
+      }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(target);
   })());
 });

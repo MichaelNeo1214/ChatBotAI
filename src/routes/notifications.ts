@@ -38,6 +38,8 @@ import {
 import { HttpError, badRequest, notFound } from '../middleware/errors.ts';
 import { rateLimit } from '../middleware/rate-limit.ts';
 import { isValidTimeZone } from '../services/tasks/schedule.ts';
+import { pushConfigured, sendPushToUser } from '../services/notifications/push.ts';
+import { deliverNotification } from '../services/notifications.ts';
 
 export const notificationsRouter = Router();
 
@@ -130,6 +132,37 @@ notificationsRouter.get('/unread-count', LIMITER, (req, res, next) => {
   try {
     const userId = requireUser(req);
     res.json({ unread: countUnreadNotifications(userId) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * POST /api/notifications/test-push
+ *
+ * Sends one real Web Push message to this account's subscriptions. The result
+ * reports the configured state and per-subscription delivery outcome instead of
+ * a bare `{ ok: true }`.
+ */
+notificationsRouter.post('/test-push', LIMITER, async (req, res, next) => {
+  try {
+    const userId = requireUser(req);
+    const body = bodyOf(req);
+    const title =
+      typeof body['title'] === 'string' && body['title'].trim() !== ''
+        ? body['title'].trim().slice(0, 120)
+        : 'ChatBotAI test notification';
+    const text =
+      typeof body['body'] === 'string' && body['body'].trim() !== ''
+        ? body['body'].trim().slice(0, 500)
+        : 'If you can see this, browser push is working.';
+
+    const delivery = await sendPushToUser(userId, { title, body: text, tag: 'test-push' });
+    res.json({
+      configured: pushConfigured(),
+      subscriptions: listPushSubscriptions(userId).length,
+      delivery,
+    });
   } catch (error) {
     next(error);
   }
@@ -354,6 +387,29 @@ notificationsRouter.delete('/subscriptions/:id', LIMITER, (req, res, next) => {
     const id = req.params['id'] as string;
     if (!deletePushSubscription(id, userId)) throw notFound('Subscription not found');
     res.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * POST /api/notifications/test-email
+ *
+ * Enqueues one message for the signed-in account. With no SMTP relay it lands
+ * in the dev outbox with status `logged`, which is the observable proof that
+ * the adapter ran rather than silently doing nothing.
+ */
+notificationsRouter.post('/test-email', LIMITER, async (req, res, next) => {
+  try {
+    const userId = requireUser(req);
+    const result = deliverNotification({
+      userId,
+      category: 'system',
+      title: 'ChatBotAI email test',
+      body: 'This message proves the email notification transport is wired up.',
+      channels: ['in_app', 'email'],
+    });
+    res.json({ notification: result.notification === null ? null : result.notification.id, delivered: result.created });
   } catch (error) {
     next(error);
   }

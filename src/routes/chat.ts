@@ -22,6 +22,7 @@ import {
   recordCandidates,
 } from '../services/memory/context.ts';
 import { rateLimit } from '../middleware/rate-limit.ts';
+import { assertTurnQuota, concurrencyLimit } from '../services/billing/quota.ts';
 import type { ChatMessage } from '../providers/index.ts';
 import { validateForModel } from '../providers/capabilities.ts';
 import { descriptorCapabilities } from '../providers/catalog.ts';
@@ -29,12 +30,47 @@ import { resolveInferenceTarget } from '../services/gateway.ts';
 import {
   acquirePlatformSlot,
   checkPlatformFreeDailyLimit,
-  recordPlatformFreeTurn,
+  recordTurnUsage,
   releasePlatformSlot,
   usageKeyFor,
 } from '../services/usage.ts';
+import {
+  recordSafetyEvent,
+  refusalMetadata,
+  screenText,
+  type ModerationVerdict,
+} from '../services/safety/moderation.ts';
+import { recordRequestSignal } from '../services/safety/anomaly.ts';
 
 export const chatRouter = Router();
+
+/**
+ * Answers a policy refusal without writing a conversation or a provider call.
+ *
+ * The frame sequence matches a normal turn (meta → delta → done) plus a
+ * `refusal` event carrying the structured reason, so an SSE client needs no
+ * special transport path.
+ */
+function streamRefusal(res: Parameters<Parameters<typeof chatRouter.post>[1]>[1], verdict: ModerationVerdict): void {
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-transform',
+    Connection: 'keep-alive',
+    'X-Accel-Buffering': 'no',
+  });
+  const send = (event: string, data: unknown): void => {
+    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+  const content =
+    verdict.message ?? 'I cannot help with that request because it violates the safety policy.';
+  const metadata = refusalMetadata(verdict);
+
+  send('meta', { refused: true, ...metadata });
+  send('refusal', metadata);
+  send('delta', { text: content });
+  send('done', { messageId: '', content, memoriesUsed: [], memoryCandidates: [], ...metadata });
+  res.end();
+}
 
 const MAX_MESSAGE_LENGTH = 32_000;
 /** How much prior conversation to replay to the model. */
@@ -118,6 +154,29 @@ chatRouter.post('/', ownerLimiter, ipLimiter, async (req, res, next) => {
 
     const text = message.trim();
 
+    // Section 23.3 input moderation. A blocked turn never creates a
+    // conversation or touches a provider; it answers with the same SSE shape so
+    // the client renders an explanation instead of a transport error.
+    const inputVerdict = screenText(text, 'input');
+    if (!inputVerdict.allowed) {
+      recordSafetyEvent({
+        verdict: inputVerdict,
+        surface: 'chat',
+        ...(req.userId !== undefined ? { userId: req.userId } : {}),
+        ...(req.ip !== undefined ? { ip: req.ip } : {}),
+      });
+      streamRefusal(res, inputVerdict);
+      return;
+    }
+
+    // Section 23.3 abuse/anomaly detection: observe, never block here (the
+    // rate limiters own admission control).
+    recordRequestSignal({
+      ...(req.userId !== undefined ? { userId: req.userId } : {}),
+      ...(req.ip !== undefined ? { ip: req.ip } : {}),
+      tokens: text.length,
+    });
+
     // Optional multimodal input. Validated centrally; a plain-text turn is
     // byte-identical to the request this endpoint accepted before.
     const attachment = parseAttachments(attachments);
@@ -174,6 +233,28 @@ chatRouter.post('/', ownerLimiter, ipLimiter, async (req, res, next) => {
         );
       }
       slotHeld = true;
+    }
+
+    // Plan quotas apply to every signed-in turn. The daily platform cap above
+    // already answered the platform-free case; this adds the monthly token,
+    // per-model and past-due checks, and BYOK turns are metered too.
+    if (req.userId !== undefined) {
+      assertTurnQuota({
+        userId: req.userId,
+        credentialSource: target.credentialSource,
+        modelIdentifier: target.upstreamModel,
+      });
+      if (!isPlatformFree) {
+        slotKey = usageKeyFor({ userId: req.userId, ownerId: req.ownerId });
+        if (!acquirePlatformSlot(slotKey, concurrencyLimit(req.userId))) {
+          throw new HttpError(
+            429,
+            'You already have the maximum number of requests in flight. Please wait for one to finish.',
+            { code: 'concurrency_limit' },
+          );
+        }
+        slotHeld = true;
+      }
     }
 
     const conversation = conversationId
@@ -298,6 +379,7 @@ chatRouter.post('/', ownerLimiter, ipLimiter, async (req, res, next) => {
     res.on('close', () => abort.abort());
 
     let answer = '';
+    let refusedOutput: ModerationVerdict | null = null;
     try {
       for await (const chunk of target.provider.streamChat({
         messages: [
@@ -314,6 +396,23 @@ chatRouter.post('/', ownerLimiter, ipLimiter, async (req, res, next) => {
       })) {
         answer += chunk;
         send('delta', { text: chunk });
+
+        // Output moderation is checked as text accrues, not only at the end:
+        // a response that starts producing prohibited instructions is stopped
+        // here and replaced by a refusal.
+        if (answer.length % 160 < chunk.length) {
+          const outputVerdict = screenText(answer, 'output');
+          if (!outputVerdict.allowed) {
+            refusedOutput = outputVerdict;
+            recordSafetyEvent({
+              verdict: outputVerdict,
+              surface: 'chat',
+              ...(req.userId !== undefined ? { userId: req.userId } : {}),
+              ...(req.ip !== undefined ? { ip: req.ip } : {}),
+            });
+            break;
+          }
+        }
       }
     } catch (streamError) {
       // Persist whatever arrived before the failure so the turn is not lost.
@@ -327,6 +426,35 @@ chatRouter.post('/', ownerLimiter, ipLimiter, async (req, res, next) => {
             ? streamError.message
             : 'The assistant failed to finish this response.';
         send('error', { message });
+      }
+      res.end();
+      return;
+    }
+
+    if (refusedOutput !== null) {
+      // The prohibited draft is not persisted. The stored turn is the refusal,
+      // so a later re-open of the conversation does not resurrect it.
+      const refusalText =
+        refusedOutput.message ??
+        'I cannot finish that response because it would violate the safety policy.';
+      const saved = addMessage(conversation.id, 'assistant', refusalText);
+      send('refusal', refusalMetadata(refusedOutput));
+      send('done', {
+        messageId: saved.id,
+        content: refusalText,
+        memoriesUsed: usedMemories,
+        memoryCandidates: [],
+        ...refusalMetadata(refusedOutput),
+      });
+      if (req.userId !== undefined) {
+        recordTurnUsage({
+          userId: req.userId,
+          credentialSource: target.credentialSource,
+          conversationId: conversation.id,
+          modelIdentifier: target.upstreamModel,
+          inputChars: text.length,
+          outputChars: refusalText.length,
+        });
       }
       res.end();
       return;
@@ -354,12 +482,13 @@ chatRouter.post('/', ownerLimiter, ipLimiter, async (req, res, next) => {
 
     // Metered after the turn completes: an aborted or failed turn produced no
     // answer, and the rate limiters already bounded the attempts.
-    if (isPlatformFree) {
-      recordPlatformFreeTurn({
+    if (req.userId !== undefined) {
+      recordTurnUsage({
         userId: req.userId,
-        ownerId: req.ownerId,
+        credentialSource: target.credentialSource,
         conversationId: conversation.id,
         modelIdentifier: target.upstreamModel,
+        inputChars: text.length,
         outputChars: answer.length,
       });
     }

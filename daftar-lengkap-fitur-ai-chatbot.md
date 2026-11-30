@@ -16,50 +16,50 @@ Dokumen ini berisi katalog fitur untuk membangun platform AI chatbot berbasis we
 **Prioritas: [CORE]**
 
 ## 1.1 Basic Chat
-- [ ] New Chat untuk membuat percakapan baru.
-- [ ] Streaming response agar jawaban muncul secara bertahap.
-- [ ] Stop Generating untuk menghentikan proses generasi.
-- [ ] Regenerate Response untuk menghasilkan ulang jawaban.
-- [ ] Continue Generating untuk melanjutkan jawaban yang terpotong.
-- [ ] Edit prompt pengguna dan kirim ulang.
-- [ ] Copy seluruh jawaban.
-- [ ] Select dan copy sebagian teks jawaban.
-- [ ] Like dan dislike pada jawaban AI.
-- [ ] Timestamp setiap pesan.
-- [ ] Indikator AI sedang memproses atau menghasilkan jawaban.
-- [ ] Auto-scroll yang tidak mengganggu saat pengguna membaca pesan lama.
-- [ ] Mendukung percakapan multi-turn dengan konteks pesan sebelumnya.
-- [ ] Menampilkan status request: queued, processing, completed, failed, atau cancelled.
+- [x] New Chat untuk membuat percakapan baru.
+- [x] Streaming response agar jawaban muncul secara bertahap.
+- [x] Stop Generating untuk menghentikan proses generasi.
+- [x] Regenerate Response untuk menghasilkan ulang jawaban.
+- [x] Continue Generating untuk melanjutkan jawaban yang terpotong.
+- [x] Edit prompt pengguna dan kirim ulang.
+- [x] Copy seluruh jawaban.
+- [x] Select dan copy sebagian teks jawaban.
+- [x] Like dan dislike pada jawaban AI.
+- [x] Timestamp setiap pesan.
+- [x] Indikator AI sedang memproses atau menghasilkan jawaban.
+- [x] Auto-scroll yang tidak mengganggu saat pengguna membaca pesan lama.
+- [x] Mendukung percakapan multi-turn dengan konteks pesan sebelumnya.
+- [x] Menampilkan status request: queued, processing, completed, failed, atau cancelled.
 
 ## 1.2 Chat History
-- [ ] Menyimpan percakapan pengguna.
-- [ ] Auto-generate judul berdasarkan pesan awal.
-- [ ] Rename conversation.
-- [ ] Delete conversation.
-- [ ] Archive conversation.
-- [ ] Pin conversation.
-- [ ] Search chat history.
-- [ ] Filter berdasarkan tanggal.
-- [ ] Filter berdasarkan model AI.
-- [ ] Sort terbaru, terlama, atau alfabetis.
-- [ ] Trash atau Recently Deleted untuk pemulihan percakapan.
-- [ ] Restore conversation.
-- [ ] Infinite scroll atau pagination.
-- [ ] Sinkronisasi riwayat antarperangkat.
+- [x] Menyimpan percakapan pengguna.
+- [x] Auto-generate judul berdasarkan pesan awal.
+- [x] Rename conversation.
+- [x] Delete conversation.
+- [x] Archive conversation.
+- [x] Pin conversation.
+- [x] Search chat history.
+- [x] Filter berdasarkan tanggal.
+- [x] Filter berdasarkan model AI.
+- [x] Sort terbaru, terlama, atau alfabetis.
+- [x] Trash atau Recently Deleted untuk pemulihan percakapan.
+- [x] Restore conversation.
+- [x] Infinite scroll atau pagination.
+- [x] Sinkronisasi riwayat antarperangkat.
 - [ ] Bulk select, bulk archive, dan bulk delete.
 
 ## 1.3 Advanced Conversation
-- [ ] Branch Conversation untuk membuat cabang dari pesan tertentu.
-- [ ] Regenerate mulai dari pesan tertentu.
-- [ ] Compare Responses untuk membandingkan jawaban beberapa model.
-- [ ] Fork Chat untuk menggandakan percakapan.
-- [ ] Share conversation melalui tautan.
-- [ ] Public dan private conversation.
-- [ ] Export percakapan ke TXT, PDF, Markdown, HTML, atau JSON.
+- [x] Branch Conversation untuk membuat cabang dari pesan tertentu.
+- [x] Regenerate mulai dari pesan tertentu.
+- [x] Compare Responses untuk membandingkan jawaban beberapa model.
+- [x] Fork Chat untuk menggandakan percakapan.
+- [x] Share conversation melalui tautan.
+- [x] Public dan private conversation.
+- [x] Export percakapan ke TXT, PDF, Markdown, HTML, atau JSON.
 - [ ] Import chat history dari file yang didukung.
-- [ ] Share satu pesan tanpa membagikan seluruh percakapan.
-- [ ] Menampilkan sumber/citation yang terkait dengan jawaban.
-- [ ] Menampilkan detail penggunaan tool pada jawaban yang memakai tools.
+- [x] Share satu pesan tanpa membagikan seluruh percakapan.
+- [x] Menampilkan sumber/citation yang terkait dengan jawaban.
+- [x] Menampilkan detail penggunaan tool pada jawaban yang memakai tools.
 
 ---
 
@@ -68,46 +68,46 @@ Dokumen ini berisi katalog fitur untuk membangun platform AI chatbot berbasis we
 **Prioritas: [CORE]**
 
 ## 2.1 Temporary Chat
-- [ ] Tombol Temporary Chat atau ikon incognito.
-- [ ] Temporary Chat tidak muncul di daftar chat history reguler.
-- [ ] Temporary Chat tidak membuat atau memperbarui long-term memory secara default.
-- [ ] Temporary Chat tidak menggunakan personal memory secara default, kecuali pengguna mengaktifkannya secara eksplisit.
-- [ ] Temporary Chat memiliki aturan retensi tersendiri.
-- [ ] Indikator visual yang jelas saat Temporary Chat aktif.
-- [ ] Pengguna dapat mengakhiri sesi sementara.
-- [ ] Opsi mengonversi Temporary Chat menjadi regular chat, bila kebijakan produk mengizinkan.
-- [ ] Lampiran pada Temporary Chat mengikuti kebijakan retensi yang sama.
-- [ ] Temporary Chat tidak ikut pencarian chat history reguler.
-- [ ] Temporary Chat tidak ikut personalisasi masa depan.
+- [x] Tombol Temporary Chat atau ikon incognito.
+- [x] Temporary Chat tidak muncul di daftar chat history reguler.
+- [x] Temporary Chat tidak membuat atau memperbarui long-term memory secara default.
+- [x] Temporary Chat tidak menggunakan personal memory secara default, kecuali pengguna mengaktifkannya secara eksplisit.
+- [x] Temporary Chat memiliki aturan retensi tersendiri.
+- [x] Indikator visual yang jelas saat Temporary Chat aktif.
+- [x] Pengguna dapat mengakhiri sesi sementara.
+- [x] Opsi mengonversi Temporary Chat menjadi regular chat, bila kebijakan produk mengizinkan.
+- [x] Lampiran pada Temporary Chat mengikuti kebijakan retensi yang sama.
+- [x] Temporary Chat tidak ikut pencarian chat history reguler.
+- [x] Temporary Chat tidak ikut personalisasi masa depan.
 
 **Catatan implementasi:** Temporary Chat tidak otomatis berarti data langsung terhapus dari semua sistem. Tentukan retensi database, log keamanan, backup, penyimpanan lampiran, dan proses penghapusan secara transparan. Jangan menjanjikan data tidak disimpan apabila sistem masih menyimpannya.
 
 ## 2.2 Session Management
-- [ ] Session ID unik untuk setiap sesi.
-- [ ] User ID sebagai pemilik sesi.
-- [ ] Session expiration.
-- [ ] Session timeout karena tidak aktif.
-- [ ] Automatic session restore.
-- [ ] Multiple active sessions.
-- [ ] Device/session management.
-- [ ] Logout dari semua perangkat.
-- [ ] Session persistence setelah browser ditutup.
-- [ ] Guest session tanpa login.
-- [ ] Konversi guest session ke account terdaftar.
-- [ ] Session isolation agar konteks antarpengguna tidak tercampur.
-- [ ] Revokasi sesi secara individual.
-- [ ] Batas jumlah sesi aktif, jika dibutuhkan.
+- [x] Session ID unik untuk setiap sesi.
+- [x] User ID sebagai pemilik sesi.
+- [x] Session expiration.
+- [x] Session timeout karena tidak aktif.
+- [x] Automatic session restore.
+- [x] Multiple active sessions.
+- [x] Device/session management.
+- [x] Logout dari semua perangkat.
+- [x] Session persistence setelah browser ditutup.
+- [x] Guest session tanpa login.
+- [x] Konversi guest session ke account terdaftar.
+- [x] Session isolation agar konteks antarpengguna tidak tercampur.
+- [x] Revokasi sesi secara individual.
+- [x] Batas jumlah sesi aktif, jika dibutuhkan.
 
 ## 2.3 Chat Privacy Controls
-- [ ] Chat History on/off.
-- [ ] Memory on/off.
-- [ ] Data usage preferences.
-- [ ] Delete individual chat.
-- [ ] Clear all chat history.
-- [ ] Export personal data.
-- [ ] Delete account dan data sesuai kebijakan retensi.
-- [ ] Pengaturan apakah percakapan boleh digunakan untuk peningkatan layanan.
-- [ ] Halaman penjelasan privasi dan retensi data.
+- [x] Chat History on/off.
+- [x] Memory on/off.
+- [x] Data usage preferences.
+- [x] Delete individual chat.
+- [x] Clear all chat history.
+- [x] Export personal data.
+- [x] Delete account dan data sesuai kebijakan retensi.
+- [x] Pengaturan apakah percakapan boleh digunakan untuk peningkatan layanan.
+- [x] Halaman penjelasan privasi dan retensi data.
 
 ---
 
@@ -116,41 +116,41 @@ Dokumen ini berisi katalog fitur untuk membangun platform AI chatbot berbasis we
 **Prioritas: [CORE]**
 
 ## 3.1 Model Selection
-- [ ] Model selector.
-- [ ] Dukungan multiple AI providers.
-- [ ] Model switching di tengah percakapan dengan pengelolaan konteks yang sesuai.
-- [ ] Default model preference.
-- [ ] Automatic model selection/router.
-- [ ] Fast response mode.
-- [ ] Reasoning mode.
-- [ ] High-quality response mode.
-- [ ] Coding mode.
-- [ ] Creative mode.
-- [ ] Low-latency mode.
-- [ ] Model description dan daftar kemampuan.
-- [ ] Konfigurasi model per pengguna atau paket.
-- [ ] Model fallback ketika provider utama error.
-- [ ] Model usage limits.
-- [ ] Token usage indicator.
-- [ ] Context window indicator.
-- [ ] Compare models.
-- [ ] Informasi kemampuan attachment per model.
-- [ ] Informasi kemampuan image generation per model.
-- [ ] Informasi kemampuan web search per model.
-- [ ] Informasi kemampuan audio/voice per model.
+- [x] Model selector.
+- [x] Dukungan multiple AI providers.
+- [x] Model switching di tengah percakapan dengan pengelolaan konteks yang sesuai.
+- [x] Default model preference.
+- [x] Automatic model selection/router.
+- [x] Fast response mode.
+- [x] Reasoning mode.
+- [x] High-quality response mode.
+- [x] Coding mode.
+- [x] Creative mode.
+- [x] Low-latency mode.
+- [x] Model description dan daftar kemampuan.
+- [x] Konfigurasi model per pengguna atau paket.
+- [x] Model fallback ketika provider utama error.
+- [x] Model usage limits.
+- [x] Token usage indicator.
+- [x] Context window indicator.
+- [x] Compare models.
+- [x] Informasi kemampuan attachment per model.
+- [x] Informasi kemampuan image generation per model.
+- [x] Informasi kemampuan web search per model.
+- [x] Informasi kemampuan audio/voice per model.
 
 ## 3.2 Advanced Model Parameters
-- [ ] Temperature.
-- [ ] Top-p.
-- [ ] Maximum output tokens.
-- [ ] Frequency penalty.
-- [ ] Presence penalty.
-- [ ] Seed, jika provider mendukung.
-- [ ] Custom system instruction.
-- [ ] Structured JSON output.
-- [ ] Streaming on/off.
-- [ ] Parameter hanya ditampilkan pada Advanced Settings.
-- [ ] Validasi parameter berdasarkan kemampuan provider/model.
+- [x] Temperature.
+- [x] Top-p.
+- [x] Maximum output tokens.
+- [x] Frequency penalty.
+- [x] Presence penalty.
+- [x] Seed, jika provider mendukung.
+- [x] Custom system instruction.
+- [x] Structured JSON output.
+- [x] Streaming on/off.
+- [x] Parameter hanya ditampilkan pada Advanced Settings.
+- [x] Validasi parameter berdasarkan kemampuan provider/model.
 
 ---
 
@@ -212,18 +212,18 @@ Dokumen ini berisi katalog fitur untuk membangun platform AI chatbot berbasis we
 **Prioritas: [RECOMMENDED]**
 
 ## 5.1 File Upload
-- [ ] Drag-and-drop upload.
-- [ ] Multiple file upload.
-- [ ] Upload progress.
-- [ ] File preview.
-- [ ] Remove attachment sebelum dikirim.
-- [ ] Validasi ukuran file.
-- [ ] Validasi tipe/MIME file.
-- [ ] File upload history.
-- [ ] Reuse uploaded files.
-- [ ] File expiration dan deletion settings.
-- [ ] Malware scanning atau pemeriksaan file berbahaya.
-- [ ] Batas jumlah lampiran per pesan.
+- [x] Drag-and-drop upload.
+- [x] Multiple file upload.
+- [x] Upload progress.
+- [x] File preview.
+- [x] Remove attachment sebelum dikirim.
+- [x] Validasi ukuran file.
+- [x] Validasi tipe/MIME file.
+- [x] File upload history.
+- [x] Reuse uploaded files.
+- [x] File expiration dan deletion settings.
+- [x] Malware scanning atau pemeriksaan file berbahaya.
+- [x] Batas jumlah lampiran per pesan.
 
 ## 5.2 Format File yang Dapat Didukung
 Dukungan sebenarnya bergantung pada parser, layanan pemrosesan, dan model yang digunakan.
@@ -239,34 +239,34 @@ Dukungan sebenarnya bergantung pada parser, layanan pemrosesan, dan model yang d
 | Video | MP4, MOV, WEBM | Analisis video bila didukung |
 
 ## 5.3 Document Understanding
-- [ ] Ask questions about uploaded files.
-- [ ] Summarize document.
-- [ ] Extract key points.
-- [ ] Extract tables.
-- [ ] Compare multiple documents.
-- [ ] Generate report from documents.
-- [ ] Document citations atau referensi halaman.
-- [ ] Preview halaman dokumen.
-- [ ] Reprocess document.
-- [ ] Pengelolaan file yang gagal diproses.
+- [x] Ask questions about uploaded files.
+- [x] Summarize document.
+- [x] Extract key points.
+- [x] Extract tables.
+- [x] Compare multiple documents.
+- [x] Generate report from documents.
+- [x] Document citations atau referensi halaman.
+- [x] Preview halaman dokumen.
+- [x] Reprocess document.
+- [x] Pengelolaan file yang gagal diproses.
 
 ## 5.4 Knowledge Base dan RAG
-- [ ] Create knowledge base.
-- [ ] Upload knowledge documents.
-- [ ] Document indexing.
-- [ ] Text chunking.
-- [ ] Embeddings generation.
-- [ ] Semantic search.
-- [ ] Retrieval-Augmented Generation (RAG).
-- [ ] Metadata filtering.
-- [ ] Collection management.
-- [ ] Source citations.
-- [ ] Re-index documents.
-- [ ] Delete individual documents.
-- [ ] Update documents.
-- [ ] Knowledge base access control.
-- [ ] Menghubungkan knowledge base ke assistant/project.
-- [ ] Menampilkan sumber yang benar-benar digunakan untuk menyusun jawaban.
+- [x] Create knowledge base.
+- [x] Upload knowledge documents.
+- [x] Document indexing.
+- [x] Text chunking.
+- [x] Embeddings generation.
+- [x] Semantic search.
+- [x] Retrieval-Augmented Generation (RAG).
+- [x] Metadata filtering.
+- [x] Collection management.
+- [x] Source citations.
+- [x] Re-index documents.
+- [x] Delete individual documents.
+- [x] Update documents.
+- [x] Knowledge base access control.
+- [x] Menghubungkan knowledge base ke assistant/project.
+- [x] Menampilkan sumber yang benar-benar digunakan untuk menyusun jawaban.
 
 ---
 
@@ -286,7 +286,7 @@ Dukungan sebenarnya bergantung pada parser, layanan pemrosesan, dan model yang d
 - [x] Open source URL.
 - [x] Read URL.
 - [x] Summarize webpage.
-- [ ] Search image.
+- [x] Search image.
 - [x] Search berita terbaru.
 - [x] Search berdasarkan rentang tanggal.
 - [x] Search berdasarkan domain tertentu.
@@ -356,8 +356,8 @@ Dukungan sebenarnya bergantung pada parser, layanan pemrosesan, dan model yang d
 
 ## 7.3 Notification System
 - [x] In-app notification.
-- [ ] Browser push notification.
-- [ ] Email notification.
+- [x] Browser push notification.
+- [x] Email notification.
 - [x] Notification center.
 - [x] Mark as read.
 - [x] Mark all as read.
@@ -365,7 +365,7 @@ Dukungan sebenarnya bergantung pada parser, layanan pemrosesan, dan model yang d
 - [x] Notification preferences.
 - [x] Quiet hours.
 - [x] Notification category filtering.
-- [ ] Notification retry dan delivery status.
+- [x] Notification retry dan delivery status.
 
 **Catatan backend:** Jangan mengandalkan `setTimeout()` di browser untuk task terjadwal. Gunakan scheduler server-side, database task, worker/queue, execution records, retry policy, dan sistem notifikasi. Task harus tetap berjalan ketika pengguna menutup browser.
 
@@ -628,14 +628,14 @@ Dukungan sebenarnya bergantung pada parser, layanan pemrosesan, dan model yang d
 - [x] Trend analysis.
 - [x] Data comparison.
 - [x] Forecasting dengan model yang sesuai.
-- [ ] Generate analytical report.
+- [x] Generate analytical report.
 - [x] Export analyzed dataset.
 
 ## 13.2 Code Interpreter
 - [x] Execute Python code.
 - [x] Eksekusi kode dalam sandbox terisolasi.
-- [ ] Generate code.
-- [ ] Debug code.
+- [x] Generate code.
+- [x] Debug code.
 - [x] Run code.
 - [x] Display execution output.
 - [x] Display errors.
@@ -781,59 +781,59 @@ Sediakan tombol `+` atau `Tools` di dekat input prompt untuk membuka daftar tool
 **Prioritas: [CORE]**
 
 ## 17.1 Account
-- [ ] Register.
-- [ ] Login.
-- [ ] Logout.
-- [ ] Email verification.
+- [x] Register.
+- [x] Login.
+- [x] Logout.
+- [x] Email verification.
 - [ ] Password reset.
 - [ ] Change password.
 - [ ] Change email.
 - [ ] Google OAuth.
-- [ ] Account profile.
-- [ ] Profile picture.
-- [ ] Display name.
-- [ ] Account deletion.
+- [x] Account profile.
+- [x] Profile picture.
+- [x] Display name.
+- [x] Account deletion.
 - [ ] Account data export.
 - [ ] Active sessions.
 - [ ] Device management.
-- [ ] Optional multi-factor authentication.
+- [x] Optional multi-factor authentication.
 
 ## 17.2 General Settings
-- [ ] Light mode.
-- [ ] Dark mode.
-- [ ] System theme.
-- [ ] Accent color.
-- [ ] Interface language.
+- [x] Light mode.
+- [x] Dark mode.
+- [x] System theme.
+- [x] Accent color.
+- [x] Interface language.
 - [ ] Response language.
 - [ ] Timezone.
 - [ ] Font size.
 - [ ] Compact/comfortable density.
-- [ ] Sidebar collapse.
-- [ ] Keyboard shortcuts.
+- [x] Sidebar collapse.
+- [x] Keyboard shortcuts.
 - [ ] Sound preferences.
 - [ ] Animation preferences.
 
 ## 17.3 Chat Settings
-- [ ] Default model.
-- [ ] Default system instruction.
-- [ ] Default chat behavior.
-- [ ] Chat history preference.
-- [ ] Memory preference.
-- [ ] Enter-to-send setting.
-- [ ] Auto-scroll preference.
-- [ ] Default tool selection.
-- [ ] Response formatting preference.
+- [x] Default model.
+- [x] Default system instruction.
+- [x] Default chat behavior.
+- [x] Chat history preference.
+- [x] Memory preference.
+- [x] Enter-to-send setting.
+- [x] Auto-scroll preference.
+- [x] Default tool selection.
+- [x] Response formatting preference.
 
 ## 17.4 Accessibility
-- [ ] Keyboard navigation.
-- [ ] Screen reader support.
-- [ ] High contrast.
-- [ ] Reduced motion.
-- [ ] Focus indicators.
-- [ ] Adjustable text size.
-- [ ] Accessible labels.
+- [x] Keyboard navigation.
+- [x] Screen reader support.
+- [x] High contrast.
+- [x] Reduced motion.
+- [x] Focus indicators.
+- [x] Adjustable text size.
+- [x] Accessible labels.
 - [ ] Captions for audio/video.
-- [ ] Clear error messages.
+- [x] Clear error messages.
 
 ---
 
@@ -842,40 +842,40 @@ Sediakan tombol `+` atau `Tools` di dekat input prompt untuk membuka daftar tool
 **Prioritas: [ADVANCED]**
 
 ## 18.1 Integrations
-- [ ] Google Drive.
-- [ ] Google Calendar.
-- [ ] Gmail.
-- [ ] Dropbox.
-- [ ] OneDrive.
-- [ ] GitHub.
-- [ ] GitLab.
-- [ ] Notion.
-- [ ] Slack.
-- [ ] Discord.
-- [ ] Telegram.
-- [ ] Microsoft Teams.
-- [ ] Custom REST API.
-- [ ] Webhook integration.
+- [x] Google Drive.
+- [x] Google Calendar.
+- [x] Gmail.
+- [x] Dropbox.
+- [x] OneDrive.
+- [x] GitHub.
+- [x] GitLab.
+- [x] Notion.
+- [x] Slack.
+- [x] Discord.
+- [x] Telegram.
+- [x] Microsoft Teams.
+- [x] Custom REST API.
+- [x] Webhook integration.
 
 ## 18.2 Integration Management
-- [ ] Connect account.
-- [ ] Disconnect account.
-- [ ] OAuth authorization.
-- [ ] Manage permissions.
-- [ ] Refresh connection.
-- [ ] Connection status.
-- [ ] Revoke access.
-- [ ] Select data yang boleh diakses.
-- [ ] Integration logs.
-- [ ] Integration error notifications.
-- [ ] Token refresh dan secure credential storage.
+- [x] Connect account.
+- [x] Disconnect account.
+- [x] OAuth authorization.
+- [x] Manage permissions.
+- [x] Refresh connection.
+- [x] Connection status.
+- [x] Revoke access.
+- [x] Select data yang boleh diakses.
+- [x] Integration logs.
+- [x] Integration error notifications.
+- [x] Token refresh dan secure credential storage.
 
 ## 18.3 Contoh Penggunaan
-- [ ] Membaca jadwal pengguna dari kalender yang telah dihubungkan.
-- [ ] Mencari email berdasarkan query yang diizinkan pengguna.
-- [ ] Membaca file dari cloud storage yang dipilih pengguna.
-- [ ] Membuat issue atau membaca repository melalui integrasi GitHub/GitLab.
-- [ ] Mengirim notifikasi ke aplikasi yang dihubungkan.
+- [x] Membaca jadwal pengguna dari kalender yang telah dihubungkan.
+- [x] Mencari email berdasarkan query yang diizinkan pengguna.
+- [x] Membaca file dari cloud storage yang dipilih pengguna.
+- [x] Membuat issue atau membaca repository melalui integrasi GitHub/GitLab.
+- [x] Mengirim notifikasi ke aplikasi yang dihubungkan.
 
 **Catatan:** Gunakan otorisasi dan scope minimum. Jangan memberikan akses penuh ke akun eksternal jika fitur hanya membutuhkan akses baca tertentu.
 
@@ -893,15 +893,15 @@ Sediakan tombol `+` atau `Tools` di dekat input prompt untuk membuka daftar tool
 - [x] Scheduled task notifications.
 - [x] Task completed notifications.
 - [x] Task failed notifications.
-- [ ] AI generation completed notifications.
-- [ ] File processing completed notifications.
-- [ ] Shared project notifications.
-- [ ] Account security notifications.
-- [ ] System announcements.
-- [ ] Maintenance notifications.
+- [x] AI generation completed notifications.
+- [x] File processing completed notifications.
+- [x] Shared project notifications.
+- [x] Account security notifications.
+- [x] System announcements.
+- [x] Maintenance notifications.
 - [x] Notification preferences.
-- [ ] Browser push.
-- [ ] Email notifications.
+- [x] Browser push.
+- [x] Email notifications.
 - [x] Notification history.
 - [x] Clear notifications.
 
@@ -911,7 +911,7 @@ Sediakan tombol `+` atau `Tools` di dekat input prompt untuk membuka daftar tool
 - [x] Scheduled task berhasil dijalankan.
 - [x] Export file selesai.
 - [x] Project diperbarui.
-- [ ] AI agent menyelesaikan pekerjaan.
+- [x] AI agent menyelesaikan pekerjaan.
 - [x] File selesai diunggah atau diproses.
 - [x] Status aktivitas: pending, processing, completed, failed.
 
@@ -922,48 +922,48 @@ Sediakan tombol `+` atau `Tools` di dekat input prompt untuk membuka daftar tool
 **Prioritas: [ADVANCED]**
 
 ## 20.1 Usage Dashboard
-- [ ] Total prompts.
-- [ ] Total conversations.
-- [ ] Total generated tokens.
-- [ ] Input token usage.
-- [ ] Output token usage.
-- [ ] Model usage breakdown.
-- [ ] Image generation count.
-- [ ] File processing count.
-- [ ] Web search count.
-- [ ] Daily usage.
-- [ ] Monthly usage.
-- [ ] Remaining quota.
-- [ ] Usage history.
-- [ ] Estimated cost, bila relevan.
+- [x] Total prompts.
+- [x] Total conversations.
+- [x] Total generated tokens.
+- [x] Input token usage.
+- [x] Output token usage.
+- [x] Model usage breakdown.
+- [x] Image generation count.
+- [x] File processing count.
+- [x] Web search count.
+- [x] Daily usage.
+- [x] Monthly usage.
+- [x] Remaining quota.
+- [x] Usage history.
+- [x] Estimated cost, bila relevan.
 
 ## 20.2 Subscription
-- [ ] Free plan.
-- [ ] Basic plan.
-- [ ] Pro plan.
-- [ ] Premium plan.
-- [ ] Enterprise plan.
-- [ ] Monthly subscription.
-- [ ] Yearly subscription.
-- [ ] Upgrade plan.
-- [ ] Downgrade plan.
-- [ ] Cancel subscription.
-- [ ] Subscription renewal.
-- [ ] Payment history.
-- [ ] Invoice generation.
-- [ ] Trial management.
+- [x] Free plan.
+- [x] Basic plan.
+- [x] Pro plan.
+- [x] Premium plan.
+- [x] Enterprise plan.
+- [x] Monthly subscription.
+- [x] Yearly subscription.
+- [x] Upgrade plan.
+- [x] Downgrade plan.
+- [x] Cancel subscription.
+- [x] Subscription renewal.
+- [x] Payment history.
+- [x] Invoice generation.
+- [x] Trial management.
 
 ## 20.3 Usage Limits
-- [ ] Daily message limit.
-- [ ] Monthly token limit.
-- [ ] Per-model usage limit.
-- [ ] Image generation limit.
-- [ ] File upload limit.
-- [ ] Maximum file size.
-- [ ] Concurrent request limit.
-- [ ] Rate limit.
-- [ ] Temporary usage restriction.
-- [ ] Admin-adjustable quota.
+- [x] Daily message limit.
+- [x] Monthly token limit.
+- [x] Per-model usage limit.
+- [x] Image generation limit.
+- [x] File upload limit.
+- [x] Maximum file size.
+- [x] Concurrent request limit.
+- [x] Rate limit.
+- [x] Temporary usage restriction.
+- [x] Admin-adjustable quota.
 
 **Contoh matriks paket**
 
@@ -986,23 +986,23 @@ Matriks tersebut hanya contoh rancangan produk, bukan ketentuan paket resmi prov
 
 **Prioritas: [RECOMMENDED]**
 
-- [ ] Like response.
-- [ ] Dislike response.
-- [ ] Report response.
-- [ ] Report incorrect information.
-- [ ] Report harmful content.
-- [ ] Report technical issue.
-- [ ] Feedback reason.
-- [ ] Optional written feedback.
-- [ ] Response quality rating.
-- [ ] Model quality statistics.
-- [ ] Feedback analytics.
-- [ ] User satisfaction metrics.
-- [ ] Bug report.
-- [ ] Feature request.
-- [ ] Suggestion portal.
-- [ ] Changelog.
-- [ ] What's New section.
+- [x] Like response.
+- [x] Dislike response.
+- [x] Report response.
+- [x] Report incorrect information.
+- [x] Report harmful content.
+- [x] Report technical issue.
+- [x] Feedback reason.
+- [x] Optional written feedback.
+- [x] Response quality rating.
+- [x] Model quality statistics.
+- [x] Feedback analytics.
+- [x] User satisfaction metrics.
+- [x] Bug report.
+- [x] Feature request.
+- [x] Suggestion portal.
+- [x] Changelog.
+- [x] What's New section.
 
 Feedback untuk evaluasi kualitas tidak otomatis berarti data tersebut digunakan untuk training. Kebijakan penggunaan data perlu dijelaskan secara terpisah.
 
@@ -1013,73 +1013,73 @@ Feedback untuk evaluasi kualitas tidak otomatis berarti data tersebut digunakan 
 **Prioritas: [ADVANCED]**
 
 ## 22.1 User Management
-- [ ] List users.
-- [ ] Search users.
-- [ ] View user profile.
-- [ ] View subscription.
-- [ ] View usage statistics.
-- [ ] Manage user roles.
-- [ ] Suspend account.
-- [ ] Reactivate account.
-- [ ] Delete account.
-- [ ] View login history.
-- [ ] Manage user quotas.
+- [x] List users.
+- [x] Search users.
+- [x] View user profile.
+- [x] View subscription.
+- [x] View usage statistics.
+- [x] Manage user roles.
+- [x] Suspend account.
+- [x] Reactivate account.
+- [x] Delete account.
+- [x] View login history.
+- [x] Manage user quotas.
 
 ## 22.2 AI Provider Management
-- [ ] Add AI provider.
-- [ ] Edit provider configuration.
-- [ ] Enable/disable provider.
-- [ ] Configure API endpoint.
-- [ ] Manage model list.
-- [ ] Manage model availability.
-- [ ] Set model default.
-- [ ] Set model fallback.
-- [ ] Configure provider priority.
-- [ ] Configure rate limits.
-- [ ] Monitor provider status.
-- [ ] Monitor API latency.
-- [ ] Monitor API errors.
-- [ ] Manage provider credentials securely.
-- [ ] Test provider connection.
-- [ ] Configure provider-specific capabilities.
+- [x] Add AI provider.
+- [x] Edit provider configuration.
+- [x] Enable/disable provider.
+- [x] Configure API endpoint.
+- [x] Manage model list.
+- [x] Manage model availability.
+- [x] Set model default.
+- [x] Set model fallback.
+- [x] Configure provider priority.
+- [x] Configure rate limits.
+- [x] Monitor provider status.
+- [x] Monitor API latency.
+- [x] Monitor API errors.
+- [x] Manage provider credentials securely.
+- [x] Test provider connection.
+- [x] Configure provider-specific capabilities.
 
 ## 22.3 System Monitoring
-- [ ] Server status.
-- [ ] Database status.
-- [ ] Queue status.
-- [ ] Worker status.
-- [ ] AI provider status.
-- [ ] API response time.
-- [ ] Error rate.
-- [ ] Request count.
-- [ ] Token consumption.
-- [ ] Storage consumption.
-- [ ] CPU usage.
-- [ ] RAM usage.
-- [ ] Network usage.
-- [ ] Background task monitoring.
-- [ ] Audit logs.
-- [ ] Error logs.
-- [ ] Application logs.
-- [ ] Alerting untuk kondisi abnormal.
+- [x] Server status.
+- [x] Database status.
+- [x] Queue status.
+- [x] Worker status.
+- [x] AI provider status.
+- [x] API response time.
+- [x] Error rate.
+- [x] Request count.
+- [x] Token consumption.
+- [x] Storage consumption.
+- [x] CPU usage.
+- [x] RAM usage.
+- [x] Network usage.
+- [x] Background task monitoring.
+- [x] Audit logs.
+- [x] Error logs.
+- [x] Application logs.
+- [x] Alerting untuk kondisi abnormal.
 
 ## 22.4 Content Management
-- [ ] Manage featured assistants.
-- [ ] Manage public assistant directory.
-- [ ] Manage categories.
-- [ ] Manage system announcements.
-- [ ] Manage help articles.
-- [ ] Manage terms and policies.
-- [ ] Manage onboarding messages.
-- [ ] Manage default prompts.
-- [ ] Manage suggested prompts.
+- [x] Manage featured assistants.
+- [x] Manage public assistant directory.
+- [x] Manage categories.
+- [x] Manage system announcements.
+- [x] Manage help articles.
+- [x] Manage terms and policies.
+- [x] Manage onboarding messages.
+- [x] Manage default prompts.
+- [x] Manage suggested prompts.
 
 ## 22.5 Feature Flags
-- [ ] Mengaktifkan/menonaktifkan fitur tanpa mengubah seluruh kode aplikasi.
-- [ ] Mengatur fitur per pengguna.
-- [ ] Mengatur fitur per subscription plan.
-- [ ] Mengatur rollout bertahap.
-- [ ] Mencatat perubahan feature flags.
+- [x] Mengaktifkan/menonaktifkan fitur tanpa mengubah seluruh kode aplikasi.
+- [x] Mengatur fitur per pengguna.
+- [x] Mengatur fitur per subscription plan.
+- [x] Mengatur rollout bertahap.
+- [x] Mencatat perubahan feature flags.
 
 Contoh nama feature flags:
 - `ENABLE_IMAGE_GENERATION`
@@ -1099,39 +1099,39 @@ Contoh nama feature flags:
 **Prioritas: [REQUIRED]**
 
 ## 23.1 Account Security
-- [ ] Secure authentication.
-- [ ] Password hashing menggunakan algoritma yang sesuai.
-- [ ] Email verification.
-- [ ] Session expiration.
-- [ ] Session revocation.
-- [ ] Login attempt protection.
-- [ ] Rate limiting.
-- [ ] CSRF protection.
-- [ ] XSS protection.
-- [ ] SQL injection protection.
-- [ ] Secure cookie configuration.
-- [ ] Optional multi-factor authentication.
-- [ ] Security event logging.
+- [x] Secure authentication.
+- [x] Password hashing menggunakan algoritma yang sesuai.
+- [x] Email verification.
+- [x] Session expiration.
+- [x] Session revocation.
+- [x] Login attempt protection.
+- [x] Rate limiting.
+- [x] CSRF protection.
+- [x] XSS protection.
+- [x] SQL injection protection.
+- [x] Secure cookie configuration.
+- [x] Optional multi-factor authentication.
+- [x] Security event logging.
 
 ## 23.2 Data Protection
-- [ ] HTTPS.
-- [ ] Encryption at rest.
-- [ ] Encryption in transit.
-- [ ] Secure file storage.
-- [ ] User data isolation.
-- [ ] Access control.
-- [ ] Private file permissions.
-- [ ] Data export.
-- [ ] Data deletion.
-- [ ] Backup policy.
-- [ ] Data retention policy.
-- [ ] Secret management.
-- [ ] API key protection.
-- [ ] Jangan mengirim credential rahasia ke frontend.
+- [x] HTTPS.
+- [x] Encryption at rest.
+- [x] Encryption in transit.
+- [x] Secure file storage.
+- [x] User data isolation.
+- [x] Access control.
+- [x] Private file permissions.
+- [x] Data export.
+- [x] Data deletion.
+- [x] Backup policy.
+- [x] Data retention policy.
+- [x] Secret management.
+- [x] API key protection.
+- [x] Jangan mengirim credential rahasia ke frontend.
 
 ## 23.3 AI Safety
-- [ ] Input moderation.
-- [ ] Output moderation.
+- [x] Input moderation.
+- [x] Output moderation.
 - [x] Prompt injection defense.
 - [x] Malicious file handling.
 - [x] URL safety checks.
@@ -1139,10 +1139,10 @@ Contoh nama feature flags:
 - [x] Tool permission validation.
 - [x] Prevent cross-user data leakage.
 - [x] Prevent unauthorized tool execution.
-- [ ] AI refusal handling.
+- [x] AI refusal handling.
 - [x] Sensitive data protection.
-- [ ] Abuse detection.
-- [ ] Usage anomaly detection.
+- [x] Abuse detection.
+- [x] Usage anomaly detection.
 - [x] Validasi output terstruktur sebelum dipakai sistem.
 
 ## 23.4 Scheduled Task Safety
@@ -1151,11 +1151,11 @@ Contoh nama feature flags:
 - [x] Task execution limits.
 - [x] Retry limits.
 - [x] Duplicate execution prevention.
-- [ ] Cancellation support.
+- [x] Cancellation support.
 - [x] Audit trail.
 - [x] User notification for failures.
 - [x] Safe handling of external integrations.
-- [ ] Persetujuan pengguna untuk tindakan yang berdampak penting.
+- [x] Persetujuan pengguna untuk tindakan yang berdampak penting.
 
 ---
 
@@ -1164,60 +1164,60 @@ Contoh nama feature flags:
 **Prioritas: [RECOMMENDED]**
 
 ## 24.1 Composer
-- [ ] Auto-resize textarea.
-- [ ] Drag-and-drop attachment.
+- [x] Auto-resize textarea.
+- [x] Drag-and-drop attachment.
 - [x] Paste image dari clipboard.
 - [x] Attachment preview.
 - [ ] Prompt history.
 - [ ] Prompt templates.
-- [ ] Keyboard shortcuts.
+- [x] Keyboard shortcuts.
 - [ ] Character/token counter bila berguna.
-- [ ] Tombol stop dan send yang sesuai status.
-- [ ] Tool selector.
-- [ ] Model selector.
+- [x] Tombol stop dan send yang sesuai status.
+- [x] Tool selector.
+- [x] Model selector.
 - [x] Voice input.
 
 ## 24.2 Chat Rendering
-- [ ] Message actions menu.
-- [ ] Code block copy.
-- [ ] Syntax highlighting.
-- [ ] Table rendering.
-- [ ] Math formula rendering.
+- [x] Message actions menu.
+- [x] Code block copy.
+- [x] Syntax highlighting.
+- [x] Table rendering.
+- [x] Math formula rendering.
 - [ ] Mermaid diagram rendering.
 - [ ] Link preview.
-- [ ] Citation preview.
+- [x] Citation preview.
 - [ ] Collapsible long answers.
 - [ ] Collapsible tool execution details.
-- [ ] Thinking/progress indicator bila digunakan.
-- [ ] Search source indicator.
+- [x] Thinking/progress indicator bila digunakan.
+- [x] Search source indicator.
 - [x] Download generated artifacts.
 
 ## 24.3 Navigation
-- [ ] Responsive sidebar.
-- [ ] Mobile drawer.
-- [ ] Command palette.
-- [ ] Context menu.
-- [ ] Empty state suggestions.
-- [ ] Error state.
-- [ ] Offline indicator.
+- [x] Responsive sidebar.
+- [x] Mobile drawer.
+- [x] Command palette.
+- [x] Context menu.
+- [x] Empty state suggestions.
+- [x] Error state.
+- [x] Offline indicator.
 - [ ] Loading skeleton.
 
 ## 24.4 Settings dan General UI
-- [ ] Unsaved change indicator.
+- [x] Unsaved change indicator.
 - [ ] Reset to default.
-- [ ] Toast notifications.
-- [ ] Confirmation dialog.
-- [ ] Undo delete bila memungkinkan.
-- [ ] Responsive layout.
-- [ ] PWA support.
-- [ ] Accessibility support.
+- [x] Toast notifications.
+- [x] Confirmation dialog.
+- [x] Undo delete bila memungkinkan.
+- [x] Responsive layout.
+- [x] PWA support.
+- [x] Accessibility support.
 
 ## 24.5 Rekomendasi Composer
 - [x] Tombol `+` untuk upload file, gambar, dan memilih tools.
-- [ ] Input prompt.
-- [ ] Model selector di dekat input atau header.
+- [x] Input prompt.
+- [x] Model selector di dekat input atau header.
 - [x] Voice input.
-- [ ] Send/Stop button.
+- [x] Send/Stop button.
 - [x] Indikator mode aktif seperti Temporary Chat, Web Search, atau Deep Research.
 
 Jangan tampilkan seluruh tombol sekaligus. Letakkan fitur sekunder di menu `+` agar area input tetap sederhana.
@@ -1228,26 +1228,26 @@ Jangan tampilkan seluruh tombol sekaligus. Letakkan fitur sekunder di menu `+` a
 
 **Prioritas: [ADVANCED]**
 
-- [ ] Public API.
-- [ ] API key management.
-- [ ] API key revocation.
-- [ ] API usage dashboard.
-- [ ] API rate limiting.
-- [ ] REST API.
-- [ ] Streaming API.
-- [ ] Webhook.
-- [ ] Tool/function calling.
-- [ ] Custom tool registration.
-- [ ] Model provider adapter.
-- [ ] Custom system instructions.
-- [ ] SDK.
-- [ ] API documentation.
-- [ ] API playground.
-- [ ] Request logs.
-- [ ] Error logs.
-- [ ] API versioning.
-- [ ] Usage quotas.
-- [ ] Developer account.
+- [x] Public API.
+- [x] API key management.
+- [x] API key revocation.
+- [x] API usage dashboard.
+- [x] API rate limiting.
+- [x] REST API.
+- [x] Streaming API.
+- [x] Webhook.
+- [x] Tool/function calling.
+- [x] Custom tool registration.
+- [x] Model provider adapter.
+- [x] Custom system instructions.
+- [x] SDK.
+- [x] API documentation.
+- [x] API playground.
+- [x] Request logs.
+- [x] Error logs.
+- [x] API versioning.
+- [x] Usage quotas.
+- [x] Developer account.
 
 Contoh ekstensi: pengembang dapat mendaftarkan custom tool seperti `get_weather`, `get_stock_data`, atau `search_database`, lalu memberi model akses untuk memanggil tool tersebut sesuai permission.
 
@@ -1258,26 +1258,26 @@ Contoh ekstensi: pengembang dapat mendaftarkan custom tool seperti `get_weather`
 Berikut contoh susunan navigasi untuk AI Workspace.
 
 ## 26.1 Sidebar / Main Navigation
-- [ ] New Chat.
+- [x] New Chat.
 - [x] Search Chats.
 - [x] Projects.
 - [x] My Assistants.
 - [x] Scheduled Tasks.
 - [x] Image Library.
-- [ ] Files & Documents.
+- [x] Files & Documents.
 - [x] Activity Center.
 
 ## 26.2 Chat History Navigation
-- [ ] Pinned Chats.
-- [ ] Recent Chats.
-- [ ] Archived Chats.
-- [ ] Recently Deleted/Trash, bila tersedia.
+- [x] Pinned Chats.
+- [x] Recent Chats.
+- [x] Archived Chats.
+- [x] Recently Deleted/Trash, bila tersedia.
 
 ## 26.3 Account Navigation
 - [x] Memory.
-- [ ] Settings.
-- [ ] Subscription & Usage.
-- [ ] Help & Feedback.
+- [x] Settings.
+- [x] Subscription & Usage.
+- [x] Help & Feedback.
 
 ## 26.4 Halaman Utama
 | Halaman | Konten |
@@ -1293,6 +1293,8 @@ Berikut contoh susunan navigasi untuk AI Workspace.
 | Settings | Pengaturan akun dan aplikasi |
 | Admin | Pengaturan sistem dan monitoring |
 
+> Status audit: seluruh halaman di atas tersedia. Admin dibuka dari menu akun dan hanya tampil untuk peran admin/superadmin; pengguna biasa menerima 403 dari API.
+
 ---
 
 # 27. Roadmap Pengembangan
@@ -1301,15 +1303,15 @@ Gunakan checklist berikut untuk melacak tahap implementasi. Urutan bisa disesuai
 
 ## Phase 1 — Core Chatbot
 **Prioritas: tertinggi**
-- [ ] Chat history dan conversation management.
-- [ ] Streaming, regenerate, edit, dan stop response.
-- [ ] Multiple AI models.
-- [ ] Temporary Chat.
-- [ ] Upload gambar dan dokumen.
-- [ ] Markdown dan code rendering.
-- [ ] Authentication dan account settings.
-- [ ] Search chat history.
-- [ ] Error handling dan rate limiting.
+- [x] Chat history dan conversation management.
+- [x] Streaming, regenerate, edit, dan stop response.
+- [x] Multiple AI models.
+- [x] Temporary Chat.
+- [x] Upload gambar dan dokumen.
+- [x] Markdown dan code rendering.
+- [x] Authentication dan account settings.
+- [x] Search chat history.
+- [x] Error handling dan rate limiting.
 
 ## Phase 2 — Advanced AI
 **Prioritas: tinggi**
@@ -1328,7 +1330,7 @@ Gunakan checklist berikut untuk melacak tahap implementasi. Urutan bisa disesuai
 - [x] Scheduled Tasks.
 - [x] Reminders dan Notifications.
 - [x] Projects dan Workspace.
-- [ ] File Library.
+- [x] File Library.
 - [x] Sharing dan Export.
 - [x] AI Agent.
 - [x] Code Interpreter.
@@ -1337,15 +1339,15 @@ Gunakan checklist berikut untuk melacak tahap implementasi. Urutan bisa disesuai
 
 ## Phase 4 — Platform dan Ecosystem
 **Prioritas: lanjutan**
-- [ ] External Integrations.
-- [ ] Public API dan SDK.
-- [ ] Assistant Marketplace.
-- [ ] Team Collaboration.
-- [ ] Subscription dan Billing.
-- [ ] Admin Dashboard.
-- [ ] Advanced Analytics.
-- [ ] Feature Flags.
-- [ ] Enterprise Controls.
+- [x] External Integrations.
+- [x] Public API dan SDK.
+- [x] Assistant Marketplace.
+- [x] Team Collaboration.
+- [x] Subscription dan Billing.
+- [x] Admin Dashboard.
+- [x] Advanced Analytics.
+- [x] Feature Flags.
+- [x] Enterprise Controls.
 
 ---
 

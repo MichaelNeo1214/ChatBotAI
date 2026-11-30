@@ -45,7 +45,7 @@ describe('every button is bound to something', () => {
   });
 
   it('no control is left with an id nothing references', () => {
-    const scripts = ['script.js', 'settings.js', 'ui.js', 'title.js', 'lightbox.js', 'share.js', 'share-view.js', 'chats.js', 'knowledge.js', 'search.js', 'images.js', 'voice.js', 'memory.js', 'canvas.js', 'tasks.js', 'notifications.js', 'projects.js', 'global-search.js', 'assistants.js', 'tools-sandbox.js']
+    const scripts = ['script.js', 'settings.js', 'ui.js', 'title.js', 'lightbox.js', 'share.js', 'share-view.js', 'chats.js', 'knowledge.js', 'search.js', 'images.js', 'voice.js', 'memory.js', 'canvas.js', 'tasks.js', 'notifications.js', 'projects.js', 'global-search.js', 'assistants.js', 'tools-sandbox.js', 'integrations.js', 'billing-feedback.js', 'admin.js', 'developer-api.js', 'account-security.js']
       .map((f) => read(`js/${f}`))
       .join('\n');
 
@@ -79,7 +79,20 @@ describe('every button is bound to something', () => {
     'activityDrawerTitle',
     // Target of the projects drawer's aria-labelledby only.
     'projectsDrawerTitle',
-    ]);
+          // Targets of aria-labelledby only on the new panels and drawers.
+      'integrationLogsTitle',
+      'feedbackFormTitle',
+      'qualityTitle',
+      'suggestionsTitle',
+      'whatsNewTitle',
+      'reportDrawerTitle',
+      'changelogTitle',
+      // Targets of the admin and developer drawers' aria-labelledby only.
+      'adminTitle',
+      'adminBody',
+      'devTitle',
+      'devBody',
+]);
 
     const orphans = [...new Set(idsOf(html))]
       .filter((id) => !exempt.has(id))

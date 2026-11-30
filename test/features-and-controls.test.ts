@@ -27,7 +27,7 @@ function lacks(source: string, pattern: RegExp, label: string): void {
  * nothing, which is worse than no button at all.
  */
 describe('no dead controls', () => {
-  const scripts = ['script.js', 'settings.js', 'ui.js', 'title.js', 'lightbox.js', 'share.js', 'share-view.js', 'chats.js', 'knowledge.js', 'search.js', 'images.js', 'voice.js', 'memory.js', 'canvas.js', 'tasks.js', 'notifications.js', 'projects.js', 'global-search.js', 'assistants.js', 'tools-sandbox.js']
+  const scripts = ['script.js', 'settings.js', 'ui.js', 'title.js', 'lightbox.js', 'share.js', 'share-view.js', 'chats.js', 'knowledge.js', 'search.js', 'images.js', 'voice.js', 'memory.js', 'canvas.js', 'tasks.js', 'notifications.js', 'projects.js', 'global-search.js', 'assistants.js', 'tools-sandbox.js', 'integrations.js', 'billing-feedback.js', 'admin.js', 'developer-api.js', 'account-security.js']
     .map((f) => read(`js/${f}`))
     .join('\n');
 
@@ -63,6 +63,19 @@ describe('no dead controls', () => {
     'activityDrawerTitle',
     // Target of the projects drawer's aria-labelledby only.
     'projectsDrawerTitle',
+    // Targets of aria-labelledby only on the integration, feedback and changelog surfaces.
+    'integrationLogsTitle',
+    'feedbackFormTitle',
+    'qualityTitle',
+    'suggestionsTitle',
+    'whatsNewTitle',
+    'reportDrawerTitle',
+    'changelogTitle',
+    // Targets of the admin and developer drawers' aria-labelledby only.
+    'adminTitle',
+    'adminBody',
+    'devTitle',
+    'devBody',
   ]);
 
   const orphans = [...new Set(ids)].filter((id) => {
@@ -169,7 +182,7 @@ describe('voice panel is a real feature', () => {
 
 describe('offline and caching', () => {
   it('bumps the cache so new assets are actually fetched', () => {
-    has(sw, /const CACHE_NAME = 'chatbotai-static-v12'/, 'sw.js');
+    has(sw, /const CACHE_NAME = 'chatbotai-static-v15'/, 'sw.js');
     // Assert the behaviour, not the prose: a cache hit is returned from the
     // cache and the network refresh is issued in the background.
     has(sw, /addEventListener\('fetch'/, 'fetch handler');

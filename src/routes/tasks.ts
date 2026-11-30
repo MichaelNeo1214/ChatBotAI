@@ -22,6 +22,7 @@ import type { Request } from 'express';
 import { config } from '../config.ts';
 import {
   appendTaskAudit,
+  cancelRunningTaskExecutions,
   createScheduledTask,
   deleteScheduledTask,
   getScheduledTaskForUser,
@@ -458,6 +459,43 @@ tasksRouter.post('/:id/resume', LIMITER, (req, res, next) => {
     });
     appendTaskAudit({ userId, taskId, action: 'resumed', detail: { nextRunAt } });
     res.json({ task: publicTask(getScheduledTaskForUser(taskId, userId)!) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * POST /api/tasks/:id/cancel
+ *
+ * Aborts a running execution through the scheduler's AbortController and marks
+ * both the execution and the task. Cancelling an idle task pauses it; the
+ * durable update means an execution never stays `running` after this returns.
+ */
+tasksRouter.post('/:id/cancel', LIMITER, (req, res, next) => {
+  try {
+    requireFeature();
+    const userId = requireUser(req);
+    const taskId = req.params['id'] as string;
+    if (!getScheduledTaskForUser(taskId, userId)) throw notFound('Task not found');
+
+    const scheduler = getTaskScheduler();
+    const aborted = scheduler.cancel(taskId);
+    const cancelledExecutions = cancelRunningTaskExecutions(taskId);
+
+    updateScheduledTask(taskId, userId, { status: 'paused' });
+    appendTaskAudit({
+      userId,
+      taskId,
+      action: 'cancel_requested',
+      detail: { aborted, cancelledExecutions },
+    });
+
+    res.json({
+      cancelled: true,
+      aborted,
+      cancelledExecutions,
+      task: publicTask(getScheduledTaskForUser(taskId, userId)!),
+    });
   } catch (error) {
     next(error);
   }

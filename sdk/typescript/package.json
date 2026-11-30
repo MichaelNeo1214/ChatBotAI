@@ -1,0 +1,29 @@
+{
+  "name": "@chatbotai/sdk",
+  "version": "1.0.0",
+  "description": "Zero-dependency TypeScript client for the ChatBotAI public API (/v1).",
+  "type": "module",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "files": [
+    "index.ts",
+    "README.md"
+  ],
+  "keywords": [
+    "chatbot",
+    "ai",
+    "sdk",
+    "openai-compatible"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {},
+  "scripts": {
+    "typecheck": "tsc --noEmit index.ts"
+  }
+}

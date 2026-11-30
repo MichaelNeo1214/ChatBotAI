@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_reset_expires_at TEXT,
   totp_secret           TEXT,
   totp_backup_codes     TEXT, -- JSON array of hashed backup codes
+  totp_enabled          INTEGER NOT NULL DEFAULT 0,
   profile_avatar_url    TEXT,
   created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
   updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
@@ -1132,3 +1133,184 @@ CREATE TABLE IF NOT EXISTS changelog_views (
   last_seen_version     TEXT NOT NULL,
   seen_at               TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
 );
+
+-- ============================================================================
+-- Entities 63–70: Admin, CMS, feature flags and the Public Developer API
+-- (Sections 22 and 25)
+-- ============================================================================
+
+-- Entity 63: feature_flags — runtime switches with plan/user overrides
+CREATE TABLE IF NOT EXISTS feature_flags (
+  key                   TEXT PRIMARY KEY,
+  description           TEXT NOT NULL DEFAULT '',
+  enabled               INTEGER NOT NULL DEFAULT 1,
+  rollout_percentage    INTEGER NOT NULL DEFAULT 100
+                        CHECK (rollout_percentage BETWEEN 0 AND 100),
+  updated_by            TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE TABLE IF NOT EXISTS feature_flag_overrides (
+  id                    TEXT PRIMARY KEY,
+  flag_key              TEXT NOT NULL REFERENCES feature_flags(key) ON DELETE CASCADE,
+  scope                 TEXT NOT NULL CHECK (scope IN ('plan', 'user')),
+  scope_id              TEXT NOT NULL,
+  enabled               INTEGER NOT NULL DEFAULT 1,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  UNIQUE (flag_key, scope, scope_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_feature_flag_overrides_scope
+  ON feature_flag_overrides(flag_key, scope, scope_id);
+
+-- Entity 64: developer_api_keys — SHA-256 hashes only, never plaintext
+CREATE TABLE IF NOT EXISTS developer_api_keys (
+  id                    TEXT PRIMARY KEY,
+  user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name                  TEXT NOT NULL,
+  key_hash              TEXT NOT NULL UNIQUE,
+  key_hint              TEXT NOT NULL,
+  scopes                TEXT NOT NULL DEFAULT '["models","chat"]', -- JSON array
+  last_used_at          TEXT,
+  revoked_at            TEXT,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_developer_api_keys_user ON developer_api_keys(user_id);
+
+-- Entity 65: developer_request_logs — per-key request/error audit
+CREATE TABLE IF NOT EXISTS developer_request_logs (
+  id                    TEXT PRIMARY KEY,
+  user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  api_key_id            TEXT REFERENCES developer_api_keys(id) ON DELETE SET NULL,
+  method                TEXT NOT NULL,
+  path                  TEXT NOT NULL,
+  status_code           INTEGER NOT NULL DEFAULT 200,
+  latency_ms            INTEGER NOT NULL DEFAULT 0,
+  request_id            TEXT,
+  error                 TEXT,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_developer_request_logs_user
+  ON developer_request_logs(user_id, created_at DESC);
+
+-- Entity 66: developer_tools — SSRF-checked custom HTTPS tools
+CREATE TABLE IF NOT EXISTS developer_tools (
+  id                    TEXT PRIMARY KEY,
+  user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name                  TEXT NOT NULL,
+  description           TEXT NOT NULL DEFAULT '',
+  endpoint_url          TEXT NOT NULL,
+  http_method           TEXT NOT NULL DEFAULT 'POST' CHECK (http_method IN ('GET', 'POST')),
+  headers_encrypted     TEXT,
+  parameters_schema     TEXT NOT NULL DEFAULT '{"type":"object","properties":{}}',
+  permissions           TEXT NOT NULL DEFAULT '[]', -- JSON array
+  is_enabled            INTEGER NOT NULL DEFAULT 1,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  UNIQUE (user_id, name)
+);
+
+CREATE INDEX IF NOT EXISTS idx_developer_tools_user ON developer_tools(user_id);
+
+-- Entity 67: developer_webhooks — HMAC-signed event delivery
+CREATE TABLE IF NOT EXISTS developer_webhooks (
+  id                    TEXT PRIMARY KEY,
+  user_id               TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  url                   TEXT NOT NULL,
+  events                TEXT NOT NULL DEFAULT '[]', -- JSON array
+  secret_encrypted      TEXT NOT NULL,
+  is_enabled            INTEGER NOT NULL DEFAULT 1,
+  last_status           INTEGER,
+  last_error            TEXT,
+  last_delivery_at      TEXT,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_developer_webhooks_user ON developer_webhooks(user_id);
+
+-- Entity 68: cms_content — announcements, help, policies, prompts, onboarding
+CREATE TABLE IF NOT EXISTS cms_content (
+  id                    TEXT PRIMARY KEY,
+  kind                  TEXT NOT NULL CHECK (kind IN (
+                          'announcement', 'help_article', 'policy', 'onboarding',
+                          'suggested_prompt', 'default_prompt', 'category')),
+  slug                  TEXT NOT NULL,
+  title                 TEXT NOT NULL,
+  body                  TEXT NOT NULL DEFAULT '',
+  metadata              TEXT NOT NULL DEFAULT '{}', -- JSON
+  status                TEXT NOT NULL DEFAULT 'published'
+                        CHECK (status IN ('draft', 'published', 'archived')),
+  sort_order            INTEGER NOT NULL DEFAULT 0,
+  published_at          TEXT,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  UNIQUE (kind, slug)
+);
+
+CREATE INDEX IF NOT EXISTS idx_cms_content_kind ON cms_content(kind, status, sort_order);
+
+-- Entity 69: featured_assistants — CMS moderation of the public directory
+CREATE TABLE IF NOT EXISTS featured_assistants (
+  assistant_id          TEXT PRIMARY KEY REFERENCES assistants(id) ON DELETE CASCADE,
+  featured_by           TEXT REFERENCES users(id) ON DELETE SET NULL,
+  category              TEXT,
+  position              INTEGER NOT NULL DEFAULT 0,
+  featured_at           TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+-- Entity 70: system_alerts — threshold-based abnormal-condition history
+CREATE TABLE IF NOT EXISTS system_alerts (
+  id                    TEXT PRIMARY KEY,
+  severity              TEXT NOT NULL DEFAULT 'warning'
+                        CHECK (severity IN ('info', 'warning', 'critical')),
+  type                  TEXT NOT NULL,
+  message               TEXT NOT NULL,
+  metadata              TEXT NOT NULL DEFAULT '{}',
+  is_resolved           INTEGER NOT NULL DEFAULT 0,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  resolved_at           TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_system_alerts_open ON system_alerts(is_resolved, created_at DESC);
+
+-- Entity 71: application_logs — bounded operational log for the admin viewer
+CREATE TABLE IF NOT EXISTS application_logs (
+  id                    TEXT PRIMARY KEY,
+  level                 TEXT NOT NULL DEFAULT 'info' CHECK (level IN ('info', 'warn', 'error')),
+  scope                 TEXT NOT NULL DEFAULT 'app',
+  message               TEXT NOT NULL,
+  metadata              TEXT NOT NULL DEFAULT '{}',
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_application_logs_level ON application_logs(level, created_at DESC);
+
+-- Entity 72: email_outbox — persistent transactional email delivery record
+-- (Sections 23.1 and 23.4). Messages stay readable when no SMTP relay is
+-- configured, so a verification link is never silently lost.
+CREATE TABLE IF NOT EXISTS email_outbox (
+  id                    TEXT PRIMARY KEY,
+  user_id               TEXT REFERENCES users(id) ON DELETE SET NULL,
+  to_email              TEXT NOT NULL,
+  subject               TEXT NOT NULL,
+  body                  TEXT NOT NULL,
+  category              TEXT NOT NULL DEFAULT 'system',
+  status                TEXT NOT NULL DEFAULT 'queued'
+                        CHECK (status IN ('queued', 'sent', 'failed', 'logged')),
+  attempts              INTEGER NOT NULL DEFAULT 0,
+  max_attempts          INTEGER NOT NULL DEFAULT 3,
+  last_error            TEXT,
+  transport             TEXT NOT NULL DEFAULT 'dev',
+  sent_at               TEXT,
+  next_attempt_at       TEXT,
+  created_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+  updated_at            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_email_outbox_status ON email_outbox(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_email_outbox_recipient ON email_outbox(to_email, created_at DESC);

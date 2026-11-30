@@ -813,6 +813,27 @@ export function claimTaskExecution(input: {
   return { execution: row, created: Number(result.changes) > 0 };
 }
 
+/**
+ * Marks every running execution of one task as cancelled.
+ *
+ * The scheduler aborts its in-memory controller first; this is the durable
+ * half, so an execution is never left `running` after a cancel even when the
+ * worker is in another process or the abort raced the completion write.
+ */
+export function cancelRunningTaskExecutions(taskId: string): number {
+  return Number(
+    db
+      .prepare(
+        `UPDATE task_executions
+         SET status = 'cancelled',
+             finished_at = strftime('%Y-%m-%d %H:%M:%f', 'now'),
+             error_message = COALESCE(error_message, 'Cancelled by the user')
+         WHERE task_id = ? AND status IN ('pending', 'running')`,
+      )
+      .run(taskId).changes,
+  );
+}
+
 /** Executions currently holding the task. Used for the execution limit. */
 export function countRunningTaskExecutions(taskId: string): number {
   const row = db

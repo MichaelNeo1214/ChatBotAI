@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chatbotai-sdk"
+version = "1.0.0"
+description = "Zero-dependency Python client for the ChatBotAI public API (/v1)."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "ChatBotAI" }]
+keywords = ["chatbot", "ai", "sdk"]
+dependencies = []
+
+[tool.setuptools]
+packages = ["chatbot_sdk"]

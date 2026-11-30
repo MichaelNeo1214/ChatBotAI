@@ -27,6 +27,7 @@ import { config } from '../config.ts';
 import { listCatalogModels } from '../providers/catalog.ts';
 import { HttpError, badRequest, notFound } from '../middleware/errors.ts';
 import { rateLimit } from '../middleware/rate-limit.ts';
+import { assertImageQuota } from '../services/billing/quota.ts';
 import { imageCapabilityReport } from '../services/images/capabilities.ts';
 import {
   createVariations,
@@ -149,6 +150,14 @@ imagesRouter.get('/capabilities', (req, res, next) => {
 
 imagesRouter.post('/generate', generateLimiter, async (req, res, next) => {
   try {
+    if (req.userId !== undefined) {
+      const requested = (req.body as Record<string, unknown> | undefined)?.['count'];
+      const count =
+        typeof requested === 'number' && Number.isInteger(requested) && requested > 0
+          ? Math.min(requested, 4)
+          : 1;
+      assertImageQuota(req.userId, count);
+    }
     const outcome = await generateImages({
       ownerId: req.ownerId,
       ...(req.userId !== undefined ? { userId: req.userId } : {}),

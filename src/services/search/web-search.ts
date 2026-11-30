@@ -37,12 +37,18 @@ export interface SearchRequest {
 
 export interface RawSearchResult {
   title: string;
+  /** The page a result points at (for image results, the page hosting it). */
   url: string;
   snippet?: string;
   publishedAt?: string | null;
   source: string;
   /** Position within its own adapter's list, used for the ranking bonus. */
   position: number;
+  /** Direct image URL when the adapter answered image mode. */
+  imageUrl?: string;
+  thumbnailUrl?: string;
+  /** Explicit source page, kept separate from `url` for image results. */
+  pageUrl?: string | null;
 }
 
 export interface SearchResult {
@@ -55,6 +61,10 @@ export interface SearchResult {
   publishedAt: string | null;
   source: string;
   score: number;
+  /** Image mode only: the picture, its preview, and the page that hosts it. */
+  imageUrl: string | null;
+  thumbnailUrl: string | null;
+  pageUrl: string | null;
 }
 
 export interface WebSearchOutcome {
@@ -372,17 +382,34 @@ export const searxngAdapter: SearchAdapter = {
     const base = config.search.searxngUrl;
     const params = new URLSearchParams({ q: request.query, format: 'json' });
     if (request.mode === 'news') params.set('categories', 'news');
+    if (request.mode === 'images') params.set('categories', 'images');
 
     const body = (await getText(`${base}/search?${params.toString()}`, context, { Accept: 'application/json' })) as string;
-    const parsed = JSON.parse(body) as { results?: { title?: string; url?: string; content?: string; publishedDate?: string }[] };
+    const parsed = JSON.parse(body) as {
+      results?: Array<{
+        title?: string;
+        url?: string;
+        content?: string;
+        publishedDate?: string;
+        img_src?: string;
+        thumbnail_src?: string;
+      }>;
+    };
 
     return (parsed.results ?? []).map((entry, position) => ({
       title: neutraliseWebText(entry.title ?? '').trim(),
-      url: entry.url ?? '',
+      url: entry.url ?? entry.img_src ?? '',
       snippet: neutraliseWebText(entry.content ?? '').trim(),
       publishedAt: entry.publishedDate ?? null,
       source: 'searxng',
       position,
+      ...(entry.img_src !== undefined && entry.img_src !== ''
+        ? {
+            imageUrl: entry.img_src,
+            thumbnailUrl: entry.thumbnail_src ?? entry.img_src,
+            pageUrl: entry.url ?? null,
+          }
+        : {}),
     }));
   },
 };
@@ -420,10 +447,41 @@ export const braveAdapter: SearchAdapter = {
   enabled: () => config.search.braveApiKey !== '',
   async search(request, context) {
     const params = new URLSearchParams({ q: request.query, count: String(request.limit ?? config.search.maxResults) });
-    const body = (await getText(`https://api.search.brave.com/res/v1/web/search?${params.toString()}`, context, {
+    const endpoint =
+      request.mode === 'images'
+        ? `https://api.search.brave.com/res/v1/images/search?${params.toString()}`
+        : `https://api.search.brave.com/res/v1/web/search?${params.toString()}`;
+    const body = (await getText(endpoint, context, {
       Accept: 'application/json',
       'X-Subscription-Token': config.search.braveApiKey,
     })) as string;
+
+    if (request.mode === 'images') {
+      const parsed = JSON.parse(body) as {
+        results?: Array<{
+          title?: string;
+          url?: string;
+          source?: string;
+          thumbnail?: { src?: string };
+          properties?: { url?: string };
+        }>;
+      };
+      return (parsed.results ?? []).map((entry, position) => ({
+        title: neutraliseWebText(entry.title ?? '').trim(),
+        url: entry.properties?.url ?? entry.url ?? '',
+        snippet: '',
+        source: 'brave',
+        position,
+        ...(entry.thumbnail?.src !== undefined
+          ? {
+              imageUrl: entry.properties?.url ?? entry.url ?? '',
+              thumbnailUrl: entry.thumbnail.src,
+              pageUrl: entry.url ?? null,
+            }
+          : {}),
+      }));
+    }
+
     const parsed = JSON.parse(body) as {
       web?: { results?: { title?: string; url?: string; description?: string; age?: string }[] };
     };
@@ -443,12 +501,34 @@ export const serperAdapter: SearchAdapter = {
   name: 'serper',
   enabled: () => config.search.serperApiKey !== '',
   async search(request, context) {
+    const endpoint =
+      request.mode === 'images' ? 'https://google.serper.dev/images' : 'https://google.serper.dev/search';
     const body = (await postJson(
-      'https://google.serper.dev/search',
+      endpoint,
       { q: request.query, num: request.limit ?? config.search.maxResults },
       context,
       { 'X-API-KEY': config.search.serperApiKey },
-    )) as { organic?: { title?: string; link?: string; snippet?: string; date?: string }[] };
+    )) as {
+      organic?: { title?: string; link?: string; snippet?: string; date?: string }[];
+      images?: Array<{ title?: string; imageUrl?: string; thumbnailUrl?: string; link?: string; source?: string }>;
+    };
+
+    if (request.mode === 'images') {
+      return (body.images ?? []).map((entry, position) => ({
+        title: neutraliseWebText(entry.title ?? '').trim(),
+        url: entry.link ?? entry.imageUrl ?? '',
+        snippet: entry.source ?? '',
+        source: 'serper',
+        position,
+        ...(entry.imageUrl !== undefined && entry.imageUrl !== ''
+          ? {
+              imageUrl: entry.imageUrl,
+              thumbnailUrl: entry.thumbnailUrl ?? entry.imageUrl,
+              pageUrl: entry.link ?? null,
+            }
+          : {}),
+      }));
+    }
 
     return (body.organic ?? []).map((entry, position) => ({
       title: neutraliseWebText(entry.title ?? '').trim(),
@@ -584,6 +664,9 @@ export async function searchWeb(request: SearchRequest, options: SearchOptions =
         publishedAt: entry.result.publishedAt ?? null,
         source: entry.result.source,
         score: Math.round(entry.score * 1000) / 1000,
+        imageUrl: entry.result.imageUrl ?? null,
+        thumbnailUrl: entry.result.thumbnailUrl ?? null,
+        pageUrl: entry.result.pageUrl ?? null,
       };
     }),
     adapters: used,

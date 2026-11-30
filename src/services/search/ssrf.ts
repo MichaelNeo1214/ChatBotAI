@@ -399,3 +399,83 @@ async function readCapped(response: Response, maxBytes: number): Promise<{ bytes
   }
   return { bytes, truncated };
 }
+
+export interface SafeRequestOptions {
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+  headers?: Record<string, string>;
+  body?: string;
+  timeoutMs?: number;
+  maxBytes?: number;
+  guard?: HostnameGuard;
+  fetchImpl?: typeof fetch;
+}
+
+export interface SafeRequestResult {
+  status: number;
+  ok: boolean;
+  headers: Headers;
+  text: string;
+  json: unknown | null;
+}
+
+/**
+ * The non-GET counterpart of `fetchPublicUrl`, for integrations that must POST
+ * a message or create an issue.
+ *
+ * It applies the same hostname/address rules and refuses to follow redirects
+ * at all: an integration endpoint that redirects is treated as a failure,
+ * because a redirect is how a validated URL would otherwise reach an internal
+ * address after the check.
+ */
+export async function fetchPublicRequest(
+  rawUrl: string,
+  options: SafeRequestOptions = {},
+): Promise<SafeRequestResult> {
+  const guard = options.guard ?? createHostnameGuard();
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const target = await guard.assertPublic(rawUrl);
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 12_000);
+  let response: Response;
+  try {
+    response = await fetchImpl(target.toString(), {
+      method: options.method ?? 'GET',
+      redirect: 'manual',
+      signal: controller.signal,
+      headers: {
+        'User-Agent': DEFAULT_UA,
+        Accept: 'application/json, text/plain;q=0.9, */*;q=0.5',
+        ...(options.headers ?? {}),
+      },
+      ...(options.body !== undefined ? { body: options.body } : {}),
+    });
+  } catch (error) {
+    if (controller.signal.aborted) throw new SsrfError('timeout', 'The request took too long.');
+    throw new SsrfError(
+      'fetch_failed',
+      error instanceof Error ? error.message : 'The request failed.',
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (response.status >= 300 && response.status < 400) {
+    try {
+      await response.body?.cancel();
+    } catch {
+      // Nothing to release.
+    }
+    throw new SsrfError('redirect_refused', 'Integration endpoints must not redirect.');
+  }
+
+  const { bytes } = await readCapped(response, options.maxBytes ?? 1024 * 1024);
+  const text = new TextDecoder().decode(bytes);
+  let json: unknown | null = null;
+  try {
+    json = text === '' ? null : (JSON.parse(text) as unknown);
+  } catch {
+    json = null;
+  }
+  return { status: response.status, ok: response.ok, headers: response.headers, text, json };
+}

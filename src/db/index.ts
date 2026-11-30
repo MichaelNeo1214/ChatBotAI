@@ -176,6 +176,17 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; ddl: string 
   { table: 'feedback', column: 'model_identifier', ddl: 'TEXT' },
   { table: 'feedback', column: 'page_url', ddl: 'TEXT' },
   { table: 'feedback', column: 'status', ddl: "TEXT NOT NULL DEFAULT 'open'" },
+  // Section 20.2: cancellation keeps access until the paid period ends.
+  { table: 'subscriptions', column: 'cancel_at_period_end', ddl: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'subscriptions', column: 'trial_ends_at', ddl: 'TEXT' },
+  // Sections 22.2 and 25: provider health counters and model fallback chains.
+  { table: 'api_providers', column: 'total_requests', ddl: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'api_providers', column: 'error_count', ddl: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'api_providers', column: 'last_error', ddl: 'TEXT' },
+  { table: 'api_providers', column: 'last_test_at', ddl: 'TEXT' },
+  { table: 'ai_models', column: 'fallback_model_ids', ddl: "TEXT NOT NULL DEFAULT '[]'" },
+  // Section 23.1: optional TOTP MFA flag beside the stored secret.
+  { table: 'users', column: 'totp_enabled', ddl: 'INTEGER NOT NULL DEFAULT 0' },
 ];
 
 function hasColumn(database: DatabaseSync, table: string, column: string): boolean {

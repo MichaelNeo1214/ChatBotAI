@@ -84,6 +84,54 @@
     }
 
     // -----------------------------------------------------------------------
+    // Marketplace (Phase 4)
+    // -----------------------------------------------------------------------
+
+    async function loadMarketplace() {
+        var panel = get('assistantMarketplacePanel');
+        var list = get('marketplaceList');
+        var empty = get('marketplaceEmpty');
+        if (!panel || !list) return;
+        panel.hidden = false;
+
+        var search = get('marketplaceSearch');
+        var category = get('marketplaceCategory');
+        var params = new URLSearchParams();
+        if (search && search.value.trim() !== '') params.set('q', search.value.trim());
+        if (category && category.value && category.value !== 'all') params.set('category', category.value);
+
+        list.innerHTML = '<li class="project-item is-static">Loading the marketplace…</li>';
+        try {
+            var body = await request('/assistants/marketplace' + (params.toString() ? '?' + params.toString() : ''));
+            var items = body.items || [];
+            if (empty) empty.hidden = items.length > 0;
+            list.innerHTML = items.length ? items.map(function (item) {
+                var icon = item.icon
+                    ? '<span class="project-badge" style="--project-color:#8b5cf6">' + esc(String(item.icon).charAt(0).toUpperCase()) + '</span>'
+                    : '<span class="project-badge" style="--project-color:#8b5cf6">' + esc(String(item.name || '?').charAt(0).toUpperCase()) + '</span>';
+                return '<li class="project-item" data-marketplace-id="' + esc(item.id) + '">' + icon +
+                    '<span class="project-item-text"><strong>' + esc(item.name) + '</strong>' +
+                    '<small>' + esc(item.description || '') + '</small>' +
+                    '<small>' + esc(item.category) + ' · ' + esc(item.author) + ' · ' + Number(item.installs || 0) + ' installs</small></span>' +
+                    '<button class="btn" type="button" data-marketplace-install>Install</button></li>';
+            }).join('') : '';
+        } catch (error) {
+            list.innerHTML = '<li class="project-item is-static">' + esc(error.message) + '</li>';
+            if (empty) empty.hidden = true;
+        }
+    }
+
+    async function installMarketplace(id) {
+        try {
+            var body = await request('/assistants/' + encodeURIComponent(id) + '/install', { method: 'POST' });
+            note(body.created === false ? 'Already in your library.' : 'Installed into your library.', 'success');
+            await loadLibrary();
+        } catch (error) {
+            note(error.message, 'error');
+        }
+    }
+
+    // -----------------------------------------------------------------------
     // Library
     // -----------------------------------------------------------------------
 
@@ -557,6 +605,33 @@
 
         var form = get('assistantBuilder');
         if (form) form.addEventListener('submit', saveAssistant);
+
+        on('assistantMarketplace', 'click', loadMarketplace);
+        on('marketplaceClose', 'click', function () {
+            var panel = get('assistantMarketplacePanel');
+            if (panel) panel.hidden = true;
+        });
+
+        var marketplaceSearch = get('marketplaceSearch');
+        if (marketplaceSearch) {
+            var marketplaceTimer = null;
+            marketplaceSearch.addEventListener('input', function () {
+                clearTimeout(marketplaceTimer);
+                marketplaceTimer = setTimeout(loadMarketplace, 200);
+            });
+        }
+        var marketplaceCategory = get('marketplaceCategory');
+        if (marketplaceCategory) marketplaceCategory.addEventListener('change', loadMarketplace);
+
+        var marketplaceList = get('marketplaceList');
+        if (marketplaceList) {
+            marketplaceList.addEventListener('click', function (event) {
+                var button = event.target.closest('[data-marketplace-install]');
+                var item = event.target.closest('[data-marketplace-id]');
+                if (!button || !item) return;
+                installMarketplace(item.getAttribute('data-marketplace-id'));
+            });
+        }
 
         var search = get('assistantSearch');
         if (search) {

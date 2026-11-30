@@ -8,10 +8,19 @@ export interface UserRow {
   name: string;
   password_hash: string;
   created_at: string;
+  email_verified?: number;
+  email_verification_token?: string | null;
+  email_verification_expires_at?: string | null;
+  totp_secret?: string | null;
+  totp_backup_codes?: string | null;
+  totp_enabled?: number;
 }
 
 /** A user without the password hash — safe to send to a client. */
-export type PublicUser = Pick<UserRow, 'id' | 'email' | 'name' | 'created_at'>;
+export type PublicUser = Pick<UserRow, 'id' | 'email' | 'name' | 'created_at'> & {
+  email_verified: boolean;
+  mfa_enabled: boolean;
+};
 
 export const SESSION_TTL_DAYS = 30;
 
@@ -45,6 +54,8 @@ export const toPublicUser = (user: UserRow): PublicUser => ({
   email: user.email,
   name: user.name,
   created_at: user.created_at,
+  email_verified: user.email_verified === 1,
+  mfa_enabled: user.totp_enabled === 1 && (user.totp_secret ?? null) !== null,
 });
 
 export function findUserByEmail(email: string): UserRow | undefined {
@@ -130,6 +141,79 @@ export function purgeExpiredUserSessions(): number {
     .prepare(`DELETE FROM user_sessions WHERE expires_at <= datetime('now')`)
     .run();
   return Number(result.changes);
+}
+
+/**
+ * Stores a new email-verification challenge.
+ *
+ * Only the SHA-256 digest is persisted, so a database leak cannot be replayed
+ * to verify an address. The raw token exists solely in the emailed link.
+ */
+export function setEmailVerificationToken(userId: string, tokenHash: string, expiresAt: Date): void {
+  db.prepare(
+    `UPDATE users
+     SET email_verification_token = ?, email_verification_expires_at = ?, updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
+     WHERE id = ?`,
+  ).run(tokenHash, expiresAt.toISOString(), userId);
+}
+
+/** Verifies an address by its raw token; returns the updated user. */
+export function confirmEmailVerification(token: string): UserRow | undefined {
+  const digest = hashToken(token);
+  const candidate = db
+    .prepare(
+      `SELECT * FROM users
+       WHERE email_verification_token = ?
+         AND email_verification_expires_at IS NOT NULL
+         AND email_verification_expires_at > strftime('%Y-%m-%d %H:%M:%f', 'now')
+       LIMIT 1`,
+    )
+    .get(digest) as unknown as UserRow | undefined;
+  if (candidate === undefined) return undefined;
+
+  db.prepare(
+    `UPDATE users
+     SET email_verified = 1, email_verification_token = NULL, email_verification_expires_at = NULL,
+         updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
+     WHERE id = ?`,
+  ).run(candidate.id);
+  return findUserById(candidate.id);
+}
+
+/** Stores a pending TOTP secret and its hashed backup codes. */
+export function setTotpSetup(
+  userId: string,
+  secret: string,
+  backupCodes: readonly string[],
+): void {
+  db.prepare(
+    `UPDATE users
+     SET totp_secret = ?, totp_backup_codes = ?, totp_enabled = 0,
+         updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
+     WHERE id = ?`,
+  ).run(secret, JSON.stringify(backupCodes), userId);
+}
+
+export function enableTotp(userId: string): void {
+  db.prepare(
+    `UPDATE users SET totp_enabled = 1, updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?`,
+  ).run(userId);
+}
+
+export function disableTotp(userId: string): void {
+  db.prepare(
+    `UPDATE users
+     SET totp_enabled = 0, totp_secret = NULL, totp_backup_codes = NULL,
+         updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
+     WHERE id = ?`,
+  ).run(userId);
+}
+
+/** Removes one consumed backup code from the stored list. */
+export function updateBackupCodes(userId: string, remaining: readonly string[]): void {
+  db.prepare(
+    `UPDATE users SET totp_backup_codes = ?, updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?`,
+  ).run(JSON.stringify(remaining), userId);
 }
 
 /**

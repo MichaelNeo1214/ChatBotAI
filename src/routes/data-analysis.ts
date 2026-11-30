@@ -23,6 +23,7 @@ import {
 import { analyseData, analyseFile } from '../services/tools/execute.ts';
 import { applyOperations, parseTable, tableToCsv, tableToJson, type AnalysisOperations, type CellValue } from '../services/data/table.ts';
 import { buildXlsx } from '../services/files/xlsx-write.ts';
+import { buildAnalyticalReport, type ReportFormat } from '../services/data/report.ts';
 import { HttpError, badRequest } from '../middleware/errors.ts';
 import { rateLimit } from '../middleware/rate-limit.ts';
 import { recordActivity } from '../services/activity.ts';
@@ -220,6 +221,67 @@ dataAnalysisRouter.post('/export', LIMITER, (req, res, next) => {
     res.setHeader('Content-Disposition', `attachment; filename="${safeTitle}.csv"`);
     res.send(tableToCsv(table));
     void userId;
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * POST /api/data-analysis/report
+ *
+ * Runs the same analysis and renders a downloadable Markdown/HTML/PDF report.
+ * Every figure is derived from the uploaded table.
+ */
+dataAnalysisRouter.post('/report', LIMITER, (req, res, next) => {
+  try {
+    const userId = requireUser(req);
+    const body = bodyOf(req);
+    const csv = typeof body['csv'] === 'string' ? body['csv'] : '';
+    const file = typeof body['file'] === 'string' ? body['file'] : '';
+    const rows = body['rows'];
+    if (csv.trim() === '' && file.trim() === '' && !Array.isArray(rows)) {
+      throw badRequest('Provide "csv" text, a base64 "file", or a "rows" table.');
+    }
+
+    const formatRaw = typeof body['format'] === 'string' ? body['format'].toLowerCase() : 'markdown';
+    if (!['markdown', 'html', 'pdf'].includes(formatRaw)) {
+      throw badRequest('"format" must be "markdown", "html" or "pdf"');
+    }
+
+    const analysis = analyseData({
+      ...(csv !== '' ? { csv } : {}),
+      ...(file !== '' ? { file } : {}),
+      ...(typeof body['filename'] === 'string' ? { filename: body['filename'] } : {}),
+      ...(Array.isArray(rows) ? { rows } : {}),
+      operations:
+        typeof body['operations'] === 'object' && body['operations'] !== null ? body['operations'] : {},
+      charts: chartTypes(body['charts']),
+      title: typeof body['title'] === 'string' ? body['title'] : 'Data analysis report',
+      ...(typeof body['trendColumn'] === 'string' ? { trendColumn: body['trendColumn'] } : {}),
+      ...(typeof body['compareBy'] === 'string' ? { compareBy: body['compareBy'] } : {}),
+      ...(typeof body['forecastPeriods'] === 'number' ? { forecastPeriods: body['forecastPeriods'] } : {}),
+    });
+    if (analysis === undefined) {
+      throw badRequest('The table could not be read. Check that it is CSV or XLSX.');
+    }
+
+    const report = buildAnalyticalReport({
+      analysis,
+      title: typeof body['title'] === 'string' ? body['title'] : 'Data analysis report',
+      format: formatRaw as ReportFormat,
+    });
+
+    recordActivity({
+      userId,
+      type: 'export_complete',
+      title: `Generated a ${formatRaw} analytical report`,
+      entityType: 'dataset',
+      actionUrl: '/assistants',
+      metadata: { rows: analysis.profile.rows, format: formatRaw },
+    });
+
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.status(201).json({ report });
   } catch (error) {
     next(error);
   }

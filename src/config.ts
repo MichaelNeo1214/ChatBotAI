@@ -216,6 +216,12 @@ export const config = {
    */
   temporaryChatRetentionHours: positiveInt('TEMPORARY_CHAT_RETENTION_HOURS', 24),
 
+  /** Emails promoted to admin on first authenticated admin request. */
+  adminEmails: str('ADMIN_EMAILS', '')
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean),
+
   corsOrigins: str('CORS_ORIGINS', 'http://localhost:3000,http://127.0.0.1:3000,https://chat.michaelap.my.id')
     .split(',')
     .map((origin) => origin.trim())

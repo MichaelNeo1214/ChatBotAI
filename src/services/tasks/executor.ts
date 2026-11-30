@@ -15,6 +15,8 @@ import type { TaskKind } from './parse-prompt.ts';
 export interface TaskRunContext {
   now: Date;
   trigger: 'scheduled' | 'manual' | 'retry';
+  /** Aborted by POST /api/tasks/:id/cancel while the task is running. */
+  signal?: AbortSignal;
 }
 
 export interface TaskRunResult {

@@ -1,23 +1,47 @@
+import { createHash, randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { clearSessionCookie, readCookie, setSessionCookie, SESSION_COOKIE } from '../auth/cookies.ts';
 import { DUMMY_HASH, hashPassword, verifyPassword } from '../auth/password.ts';
+import {
+  consumeBackupCode,
+  generateBackupCodes,
+  generateTotpSecret,
+  totpUri,
+  verifyTotp,
+} from '../auth/totp.ts';
 import { rateLimit } from '../middleware/rate-limit.ts';
 import {
   claimConversations,
+  confirmEmailVerification,
   createSession,
   createUser,
   deleteAccount,
   destroyAllSessions,
   destroySession,
+  disableTotp,
+  enableTotp,
   findUserByEmail,
   findUserById,
   normalizeEmail,
+  setEmailVerificationToken,
+  setTotpSetup,
   toPublicUser,
+  updateBackupCodes,
 } from '../db/users.ts';
+import {
+  isDevTransport,
+  publicOrigin,
+  sendEmail,
+  verificationEmailBody,
+} from '../services/email.ts';
+import { logApplication } from '../services/application-log.ts';
 import { badRequest, HttpError } from '../middleware/errors.ts';
 import { requireAuth } from '../middleware/owner.ts';
 
 export const authRouter = Router();
+
+/** Verification links live for 24 hours; a resend replaces the old token. */
+const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
 
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 200;
@@ -102,6 +126,37 @@ authRouter.post('/login', attemptLimiter, async (req, res, next) => {
       throw new HttpError(401, 'Incorrect email or password');
     }
 
+    // An account with MFA enabled must present a valid TOTP code or one unused
+    // backup code. The password alone never creates a session.
+    if (user.totp_enabled === 1 && (user.totp_secret ?? '') !== '') {
+      const rawCode = (req.body as Record<string, unknown> | undefined)?.['mfaCode'];
+      const code = typeof rawCode === 'string' ? rawCode.trim() : '';
+      if (code === '') {
+        throw new HttpError(401, 'Enter your authenticator code to finish signing in', {
+          code: 'mfa_required',
+        });
+      }
+
+      const validTotp = verifyTotp(user.totp_secret as string, code);
+      let validBackup = false;
+      if (!validTotp) {
+        const consumed = consumeBackupCode(user.totp_backup_codes ?? null, code);
+        if (consumed.ok) {
+          validBackup = true;
+          updateBackupCodes(user.id, consumed.remaining);
+        }
+      }
+      if (!validTotp && !validBackup) {
+        logApplication({
+          level: 'warn',
+          scope: 'auth',
+          message: 'Invalid MFA code rejected',
+          metadata: { userId: user.id, ip: req.ip ?? null },
+        });
+        throw new HttpError(401, 'That authenticator code is not valid', { code: 'invalid_mfa_code' });
+      }
+    }
+
     const { token } = createSession(user.id);
     setSessionCookie(res, token);
 
@@ -164,4 +219,149 @@ authRouter.get('/me', (req, res) => {
   }
   const user = findUserById(req.userId);
   res.json({ user: user ? toPublicUser(user) : null });
+});
+
+// ---------------------------------------------------------------------------
+// 23.1 Email verification
+// ---------------------------------------------------------------------------
+
+const verifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  key: (req) => `verify:${req.userId ?? req.ip ?? 'unknown'}`,
+  code: 'rate_limited',
+  message: 'Too many verification requests. Please wait a few minutes.',
+});
+
+/**
+ * POST /api/auth/verify-email/request
+ *
+ * Issues a fresh 24-hour token and emails the link. With no SMTP relay the
+ * message is stored in the dev outbox, and (outside production) the token is
+ * also returned so the flow is testable without a mailbox.
+ */
+authRouter.post('/verify-email/request', requireAuth, verifyLimiter, async (req, res, next) => {
+  try {
+    const userId = req.userId as string;
+    const user = findUserById(userId);
+    if (!user) throw new HttpError(401, 'Sign in required', { code: 'auth_required' });
+    if (user.email_verified === 1) {
+      res.json({ status: 'already_verified', user: toPublicUser(user) });
+      return;
+    }
+
+    const token = randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + VERIFICATION_TTL_MS);
+    setEmailVerificationToken(userId, createHash('sha256').update(token).digest('hex'), expiresAt);
+
+    const link = `${publicOrigin()}/?verify_email=${encodeURIComponent(token)}`;
+    const delivery = await sendEmail({
+      to: user.email,
+      subject: 'Confirm your ChatBotAI email address',
+      body: verificationEmailBody(link),
+      category: 'security',
+      userId,
+    });
+
+    res.json({
+      status: 'sent',
+      expires_at: expiresAt.toISOString(),
+      transport: delivery.transport,
+      // Development convenience only: production never returns the token.
+      ...(isDevTransport() && process.env['NODE_ENV'] !== 'production'
+        ? { dev_token: token, dev_link: link }
+        : {}),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/** POST /api/auth/verify-email/confirm — consumes the emailed token. */
+authRouter.post('/verify-email/confirm', attemptLimiter, (req, res, next) => {
+  try {
+    const raw = (req.body as Record<string, unknown> | undefined)?.['token'];
+    if (typeof raw !== 'string' || raw.trim() === '') throw badRequest('"token" is required');
+    const user = confirmEmailVerification(raw.trim());
+    if (!user) {
+      throw new HttpError(400, 'That verification link is invalid or has expired', {
+        code: 'invalid_verification_token',
+      });
+    }
+    res.json({ status: 'verified', user: toPublicUser(user) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 23.1 Optional TOTP MFA
+// ---------------------------------------------------------------------------
+
+authRouter.post('/mfa/setup', requireAuth, (req, res, next) => {
+  try {
+    const userId = req.userId as string;
+    const user = findUserById(userId);
+    if (!user) throw new HttpError(401, 'Sign in required', { code: 'auth_required' });
+
+    const secret = generateTotpSecret();
+    const backupCodes = generateBackupCodes();
+    // Stored pending: `totp_enabled` stays 0 until a code proves the app was
+    // enrolled, so a half-finished setup cannot lock the account out.
+    setTotpSetup(userId, secret, backupCodes.hashed);
+
+    res.json({
+      secret,
+      otpauth_uri: totpUri({ secret, account: user.email }),
+      backup_codes: backupCodes.plain,
+      enabled: false,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+authRouter.post('/mfa/enable', requireAuth, attemptLimiter, (req, res, next) => {
+  try {
+    const userId = req.userId as string;
+    const user = findUserById(userId);
+    if (!user) throw new HttpError(401, 'Sign in required', { code: 'auth_required' });
+    if ((user.totp_secret ?? '') === '') {
+      throw badRequest('Start MFA setup before enabling it', { code: 'mfa_setup_required' });
+    }
+
+    const code = (req.body as Record<string, unknown> | undefined)?.['code'];
+    if (typeof code !== 'string' || !verifyTotp(user.totp_secret as string, code)) {
+      throw new HttpError(400, 'That code is not valid for the enrolled authenticator', {
+        code: 'invalid_mfa_code',
+      });
+    }
+
+    enableTotp(userId);
+    const updated = findUserById(userId);
+    res.json({ enabled: true, user: updated ? toPublicUser(updated) : null });
+  } catch (error) {
+    next(error);
+  }
+});
+
+authRouter.post('/mfa/disable', requireAuth, attemptLimiter, async (req, res, next) => {
+  try {
+    const userId = req.userId as string;
+    const user = findUserById(userId);
+    if (!user) throw new HttpError(401, 'Sign in required', { code: 'auth_required' });
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    if (typeof body['password'] !== 'string' || body['password'] === '') {
+      throw badRequest('Your password is required to disable MFA');
+    }
+    const valid = await verifyPassword(body['password'], user.password_hash);
+    if (!valid) throw new HttpError(401, 'Incorrect password', { code: 'invalid_password' });
+
+    disableTotp(userId);
+    const updated = findUserById(userId);
+    res.json({ enabled: false, user: updated ? toPublicUser(updated) : null });
+  } catch (error) {
+    next(error);
+  }
 });

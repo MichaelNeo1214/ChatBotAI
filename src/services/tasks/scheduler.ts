@@ -30,7 +30,7 @@ import { nextOccurrence } from './schedule.ts';
 export type TaskTrigger = 'scheduled' | 'manual' | 'retry';
 
 export interface TaskRunOutcome {
-  status: 'completed' | 'failed' | 'skipped';
+  status: 'completed' | 'failed' | 'skipped' | 'cancelled';
   taskId: string;
   executionId?: string;
   reason?: string;
@@ -68,6 +68,14 @@ function errorMessage(error: unknown): string {
 export class TaskScheduler {
   private timer: ReturnType<typeof setInterval> | undefined;
   private ticking = false;
+  /**
+   * Live execution controllers, keyed by task id.
+   *
+   * `cancel()` aborts the signal the runner received, which is what makes
+   * POST /api/tasks/:id/cancel take effect mid-flight instead of only marking a
+   * row for the next tick to notice.
+   */
+  private readonly controllers = new Map<string, AbortController>();
   private readonly options: Required<Pick<TaskSchedulerOptions, 'enabled' | 'tickMs' | 'now' | 'runner'>>;
 
   constructor(options: TaskSchedulerOptions = {}) {
@@ -97,6 +105,34 @@ export class TaskScheduler {
     if (this.timer === undefined) return;
     clearInterval(this.timer);
     this.timer = undefined;
+  }
+
+  /** Read-only state for the admin monitoring dashboard. */
+  status(): { enabled: boolean; running: boolean; ticking: boolean; tick_ms: number } {
+    return {
+      enabled: this.options.enabled,
+      running: this.timer !== undefined,
+      ticking: this.ticking,
+      tick_ms: this.options.tickMs,
+    };
+  }
+
+  /**
+   * Aborts a running execution of `taskId`.
+   *
+   * Returns false when nothing is running, which the route reports rather than
+   * pretending a cancel happened.
+   */
+  cancel(taskId: string): boolean {
+    const controller = this.controllers.get(taskId);
+    if (controller === undefined) return false;
+    controller.abort();
+    return true;
+  }
+
+  /** True while this process is executing `taskId`. */
+  isRunning(taskId: string): boolean {
+    return this.controllers.has(taskId);
   }
 
   /** One pass over every due task. Sequential: predictable DB and log order. */
@@ -202,10 +238,14 @@ export class TaskScheduler {
     const startedAt = now.toISOString();
     updateTaskExecution(execution.id, { status: 'running', started_at: startedAt });
 
-    const context: TaskRunContext = { now, trigger };
+    const controller = new AbortController();
+    this.controllers.set(task.id, controller);
+    const context: TaskRunContext = { now, trigger, signal: controller.signal };
 
     try {
       const result = await this.options.runner(task, context);
+      // A runner that ignores the signal must not overwrite a cancelled row.
+      if (controller.signal.aborted) throw new Error('cancelled');
       const finishedAt = this.options.now().toISOString();
 
       let nextRunAt: string | undefined;
@@ -266,6 +306,29 @@ export class TaskScheduler {
 
       return { status: 'completed', taskId: task.id, executionId: execution.id };
     } catch (error) {
+      if (controller.signal.aborted) {
+        const finishedAt = this.options.now().toISOString();
+        updateTaskExecution(execution.id, {
+          status: 'cancelled',
+          finished_at: finishedAt,
+          error_message: 'Cancelled by the user',
+        });
+        recordTaskRun({
+          id: task.id,
+          lastRunAt: finishedAt,
+          status: 'paused',
+          retryCount: task.retry_count,
+          lastError: 'Cancelled by the user',
+        });
+        appendTaskAudit({
+          taskId: task.id,
+          userId: task.user_id,
+          action: 'cancelled',
+          detail: { trigger, executionId: execution.id },
+        });
+        return { status: 'cancelled', taskId: task.id, executionId: execution.id, reason: 'cancelled' };
+      }
+
       const message = errorMessage(error);
       const finishedAt = this.options.now().toISOString();
       const failedAttempt = task.retry_count + 1;
@@ -339,6 +402,8 @@ export class TaskScheduler {
         executionId: execution.id,
         reason: message,
       };
+    } finally {
+      this.controllers.delete(task.id);
     }
   }
 }

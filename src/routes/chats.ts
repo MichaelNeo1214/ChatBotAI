@@ -61,17 +61,19 @@ import { recordActivity } from '../services/activity.ts';
 import { hashPassword } from '../auth/password.ts';
 import { HttpError, badRequest, notFound } from '../middleware/errors.ts';
 import { rateLimit } from '../middleware/rate-limit.ts';
+import { assertTurnQuota, concurrencyLimit } from '../services/billing/quota.ts';
 import { documentBlock, parseAttachments } from '../providers/attachments.ts';
 import { validateForModel } from '../providers/capabilities.ts';
 import { descriptorCapabilities } from '../providers/catalog.ts';
 import { parseChatParametersOrThrow } from '../providers/parameters.ts';
 import type { ChatMessage, ChatParameters } from '../providers/types.ts';
 import { resolveInferenceTarget, type InferenceTarget } from '../services/gateway.ts';
+import { isFeatureOn } from '../services/feature-flags.ts';
 import { createShareToken, isShareToken } from '../services/share.ts';
 import {
   acquirePlatformSlot,
   checkPlatformFreeDailyLimit,
-  recordPlatformFreeTurn,
+  recordTurnUsage,
   releasePlatformSlot,
   usageKeyFor,
 } from '../services/usage.ts';
@@ -169,7 +171,7 @@ chatsRouter.post('/', (req, res, next) => {
     const model = optionalString(body['model'], 'model', 200);
     const temporary = body['temporary'] === true;
 
-    if (temporary && !config.featureFlags.temporaryChat) {
+    if (temporary && !isFeatureOn('ENABLE_TEMPORARY_CHAT', req.userId)) {
       throw new HttpError(400, 'Temporary Chat is disabled on this deployment.', {
         code: 'feature_disabled',
       });
@@ -819,6 +821,17 @@ async function streamAssistant(input: StreamInput): Promise<void> {
       );
     }
     slotHeld = true;
+  } else if (req.userId !== undefined) {
+    // BYOK skips the daily cap but still gets an anti-abuse concurrency budget.
+    if (!acquirePlatformSlot(usageKey, concurrencyLimit(req.userId))) {
+      updateThreadMessage(assistant.id, thread.id, { status: 'failed' });
+      throw new HttpError(
+        429,
+        'You already have the maximum number of requests in flight. Please wait for one to finish.',
+        { code: 'concurrency_limit' },
+      );
+    }
+    slotHeld = true;
   }
 
   res.writeHead(200, {
@@ -886,12 +899,13 @@ async function streamAssistant(input: StreamInput): Promise<void> {
     });
     setActiveLeaf(thread.id, req.ownerId, assistant.id);
 
-    if (isPlatformFree) {
-      recordPlatformFreeTurn({
+    if (req.userId !== undefined) {
+      recordTurnUsage({
         userId: req.userId,
-        ownerId: req.ownerId,
+        credentialSource: target.credentialSource,
         conversationId: thread.id,
         modelIdentifier: target.upstreamModel,
+        inputChars: history.reduce((total, message) => total + message.content.length, 0),
         outputChars: answer.length,
       });
     }
@@ -973,6 +987,14 @@ function prepareTurn(input: {
         { code: 'daily_limit_reached', extra: { limit: daily.limit, used: daily.used } },
       );
     }
+  }
+
+  if (input.req.userId !== undefined) {
+    assertTurnQuota({
+      userId: input.req.userId,
+      credentialSource: target.credentialSource,
+      modelIdentifier: target.upstreamModel,
+    });
   }
 
   return { target, parameters, platformFree };

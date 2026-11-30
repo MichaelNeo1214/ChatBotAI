@@ -27,6 +27,12 @@ import {
 } from '../db/repositories/sandbox.ts';
 import { buildZipArchive } from '../services/files/zip-write.ts';
 import {
+  allowedPackages,
+  debugCode,
+  generateCode,
+  packageAllowed,
+} from '../services/sandbox/code-assist.ts';
+import {
   SANDBOX_MAX_CODE_LENGTH,
   SANDBOX_MAX_TIMEOUT_MS,
   runPythonInSandbox,
@@ -125,6 +131,72 @@ async function execute(body: Record<string, unknown>, userId: string) {
     ok: result.ok,
   };
 }
+
+/** GET /api/sandbox/packages — the allowlisted interpreter packages. */
+sandboxRouter.get('/packages', LIMITER, (_req, res) => {
+  res.json({ packages: allowedPackages(), note: 'Only these packages are pre-installed in the sandbox.' });
+});
+
+/** POST /api/sandbox/packages/verify — checks a requested dependency list. */
+sandboxRouter.post('/packages/verify', LIMITER, (req, res, next) => {
+  try {
+    requireUser(req);
+    const requested = bodyOf(req)['packages'];
+    if (!Array.isArray(requested)) throw badRequest('"packages" must be an array of names');
+    const names = requested.filter((entry): entry is string => typeof entry === 'string').slice(0, 50);
+    const allowed = names.filter((name) => packageAllowed(name));
+    const rejected = names.filter((name) => !packageAllowed(name));
+    res.json({
+      allowed: allowed.map((name) => allowedPackages().find((entry) => entry.name.toLowerCase() === name.toLowerCase())),
+      rejected,
+      installable: rejected.length === 0,
+      command: allowed.length === 0 ? null : `pip install ${allowed.join(' ')}`,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/** POST /api/sandbox/generate-code — scaffold a runnable snippet from a task. */
+sandboxRouter.post('/generate-code', LIMITER, (req, res, next) => {
+  try {
+    requireUser(req);
+    const body = bodyOf(req);
+    const task = typeof body['task'] === 'string' ? body['task'].trim() : '';
+    if (task === '') throw badRequest('"task" is required');
+    const language = body['language'] === 'javascript' ? 'javascript' : 'python';
+    const generated = generateCode({
+      task,
+      language,
+      ...(typeof body['sampleData'] === 'string' ? { sampleData: body['sampleData'] } : {}),
+    });
+    res.status(201).json({ generation: generated });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/** POST /api/sandbox/debug-code — findings plus mechanically fixed code. */
+sandboxRouter.post('/debug-code', LIMITER, (req, res, next) => {
+  try {
+    requireUser(req);
+    const body = bodyOf(req);
+    const code = typeof body['code'] === 'string' ? body['code'] : '';
+    if (code.trim() === '') throw badRequest('"code" is required');
+    if (code.length > SANDBOX_MAX_CODE_LENGTH) {
+      throw badRequest(`"code" must be at most ${SANDBOX_MAX_CODE_LENGTH} characters`);
+    }
+    res.json({
+      debug: debugCode({
+        code,
+        ...(typeof body['error'] === 'string' ? { error: body['error'] } : {}),
+        ...(typeof body['language'] === 'string' ? { language: body['language'] } : {}),
+      }),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
 
 sandboxRouter.post('/runs', LIMITER, async (req, res, next) => {
   try {

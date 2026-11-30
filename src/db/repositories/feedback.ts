@@ -312,3 +312,16 @@ export function markChangelogSeen(userId: string, version: string): void {
        seen_at = excluded.seen_at`,
   ).run(userId, toSqlValue(version));
 }
+
+/** True only when `messageId` belongs to a conversation this account owns. */
+export function userOwnsMessage(userId: string, messageId: string): boolean {
+  return (
+    db
+      .prepare(
+        `SELECT 1 AS present FROM messages m
+           JOIN conversations c ON c.id = m.conversation_id
+          WHERE m.id = ? AND c.user_id = ?`,
+      )
+      .get(messageId, userId) !== undefined
+  );
+}

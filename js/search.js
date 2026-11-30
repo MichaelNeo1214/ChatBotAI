@@ -193,6 +193,49 @@
         return item;
     }
 
+    /**
+     * Image results (Section 6.1). Thumbnails are fetched through this origin's
+     * SSRF-checked proxy because the CSP allows images only from 'self'.
+     */
+    function renderImages(images) {
+        var host = byId('searchImageResults');
+        if (!host) return;
+        host.textContent = '';
+        var items = Array.isArray(images) ? images.filter(function (entry) {
+            return entry && (entry.thumbnailUrl || entry.imageUrl);
+        }) : [];
+        if (items.length === 0) {
+            show(host, false);
+            return;
+        }
+
+        items.forEach(function (entry) {
+            var src = safeUrl(entry.thumbnailUrl || entry.imageUrl);
+            var page = safeUrl(entry.sourceUrl || entry.imageUrl);
+            if (src === '') return;
+
+            var card = document.createElement('a');
+            card.className = 'ws-image-card';
+            card.href = page || '#';
+            card.target = '_blank';
+            card.rel = 'noopener noreferrer';
+
+            var image = document.createElement('img');
+            image.loading = 'lazy';
+            image.alt = entry.title || 'Image result';
+            image.src = '/api/search/image?url=' + encodeURIComponent(src);
+            image.addEventListener('error', function () { card.remove(); });
+
+            var label = document.createElement('span');
+            label.textContent = entry.title || entry.domain || 'Image';
+
+            card.appendChild(image);
+            card.appendChild(label);
+            host.appendChild(card);
+        });
+        show(host, host.children.length > 0);
+    }
+
     function renderResults(payload) {
         var list = byId('searchResults');
         var panel = byId('searchResultsPanel');
@@ -200,6 +243,7 @@
 
         list.textContent = '';
         state.results = Array.isArray(payload.results) ? payload.results : [];
+        renderImages(payload.images);
 
         state.results.forEach(function (result, index) {
             list.appendChild(resultCard(result, index));

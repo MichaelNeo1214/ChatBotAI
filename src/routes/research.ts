@@ -269,13 +269,41 @@ researchRouter.post('/:id/resume', researchLimiter, async (req, res, next) => {
     if (session.status === 'completed') throw badRequest('That research already finished.');
 
     const storedPlan = parseJson<ResearchPlan | null>(session.plan_json, null);
-    const plan =
+    let plan =
       storedPlan !== null && Array.isArray(storedPlan.subtopics) && storedPlan.subtopics.length > 0
         ? storedPlan
         : await planResearch({
             question: session.question,
             ...(completionFor(req) !== undefined ? { complete: completionFor(req) as CompleteFn } : {}),
           });
+
+    // Checkpointed resume: a subtopic that already emitted its `verifying` step
+    // has its sources and cross-checks on disk, so only the unfinished ones are
+    // planned again. This is what makes resume cheap instead of a full rerun.
+    const completed = new Set<string>();
+    for (const step of listResearchSteps(session.id)) {
+      if (step.phase !== 'verifying') continue;
+      const detail = parseJson<Record<string, unknown>>(step.detail_json, {});
+      const subtopic = detail['subtopic'];
+      if (typeof subtopic !== 'object' || subtopic === null) continue;
+      const record = subtopic as { id?: unknown; title?: unknown };
+      if (typeof record.id === 'string') completed.add(record.id);
+      if (typeof record.title === 'string') completed.add(record.title);
+    }
+
+    const remaining = plan.subtopics.filter(
+      (subtopic) => !completed.has(subtopic.id) && !completed.has(subtopic.title),
+    );
+    if (completed.size > 0) {
+      if (remaining.length === 0) {
+        throw new HttpError(409, 'Every subtopic already completed. Start a new research run instead.', {
+          code: 'research_already_complete',
+        });
+      }
+      plan = { ...plan, subtopics: remaining };
+      res.setHeader('X-Research-Completed-Subtopics', String(plan.subtopics.length === 0 ? 0 : completed.size));
+      res.setHeader('X-Research-Remaining-Subtopics', String(remaining.length));
+    }
 
     updateResearchSession(session.id, req.ownerId, { status: 'running', error: null });
 

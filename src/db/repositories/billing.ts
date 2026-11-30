@@ -32,6 +32,8 @@ export interface SubscriptionRow {
   current_period_start: string;
   current_period_end: string;
   custom_quotas: string;
+  cancel_at_period_end?: number;
+  trial_ends_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -194,13 +196,15 @@ export function createSubscription(input: {
   currentPeriodStart: string;
   currentPeriodEnd: string;
   customQuotas?: Record<string, unknown>;
+  cancelAtPeriodEnd?: boolean;
+  trialEndsAt?: string | null;
 }): SubscriptionRow {
   const id = randomUUID();
   db.prepare(
     `INSERT INTO subscriptions
        (id, user_id, plan_tier, billing_cycle, status, current_period_start,
-        current_period_end, custom_quotas)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        current_period_end, custom_quotas, cancel_at_period_end, trial_ends_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     input.userId,
@@ -210,6 +214,8 @@ export function createSubscription(input: {
     input.currentPeriodStart,
     input.currentPeriodEnd,
     JSON.stringify(input.customQuotas ?? {}),
+    input.cancelAtPeriodEnd === true ? 1 : 0,
+    input.trialEndsAt ?? null,
   );
   const row = getSubscription(id);
   if (!row) throw new Error(`Subscription ${id} vanished immediately after insert`);
@@ -234,7 +240,14 @@ export function updateSubscription(
   id: string,
   fields: Partial<Pick<
     SubscriptionRow,
-    'plan_tier' | 'billing_cycle' | 'status' | 'current_period_start' | 'current_period_end' | 'custom_quotas'
+    | 'plan_tier'
+    | 'billing_cycle'
+    | 'status'
+    | 'current_period_start'
+    | 'current_period_end'
+    | 'custom_quotas'
+    | 'cancel_at_period_end'
+    | 'trial_ends_at'
   >>,
 ): boolean {
   const sets: string[] = [];
@@ -444,7 +457,7 @@ export function uploadedFileStats(userId: string): { count: number; maxBytes: nu
   return { count: Number(row?.count ?? 0), maxBytes: Number(row?.max_bytes ?? 0) };
 }
 
-export function countConversations(userId: string): number {
+export function countUserConversations(userId: string): number {
   return Number(
     (
       db
@@ -454,7 +467,7 @@ export function countConversations(userId: string): number {
   );
 }
 
-export function countMessages(userId: string): number {
+export function countUserMessages(userId: string): number {
   return Number(
     (
       db
@@ -491,4 +504,47 @@ export function monthlyTokensByModel(
         GROUP BY model_identifier ORDER BY tokens DESC`,
     )
     .all(userId, startDate) as unknown as Array<{ model_identifier: string; tokens: number }>;
+}
+
+export function usageByModel(
+  userId: string,
+  startDate?: string,
+): Array<{
+  model_identifier: string;
+  credential_source: 'platform_free' | 'user_byok';
+  prompts: number;
+  input_tokens: number;
+  output_tokens: number;
+  estimated_cost_usd: number;
+}> {
+  let sql = `SELECT model_identifier, credential_source, COUNT(*) AS prompts,
+                    COALESCE(SUM(input_tokens), 0) AS input_tokens,
+                    COALESCE(SUM(output_tokens), 0) AS output_tokens,
+                    COALESCE(SUM(estimated_cost_usd), 0) AS estimated_cost_usd
+               FROM usage_logs WHERE user_id = ?`;
+  const params: SQLInputValue[] = [userId];
+  if (startDate !== undefined) {
+    sql += ` AND created_at >= ?`;
+    params.push(startDate);
+  }
+  sql += ` GROUP BY model_identifier, credential_source
+           ORDER BY input_tokens + output_tokens DESC LIMIT 50`;
+  return db.prepare(sql).all(...params) as unknown as Array<{
+    model_identifier: string;
+    credential_source: 'platform_free' | 'user_byok';
+    prompts: number;
+    input_tokens: number;
+    output_tokens: number;
+    estimated_cost_usd: number;
+  }>;
+}
+
+export function getUserBillingProfile(userId: string): {
+  id: string;
+  email: string;
+  name: string;
+} | undefined {
+  return db
+    .prepare(`SELECT id, email, name FROM users WHERE id = ?`)
+    .get(userId) as { id: string; email: string; name: string } | undefined;
 }

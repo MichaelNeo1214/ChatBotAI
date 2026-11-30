@@ -79,6 +79,17 @@ const ENGINE_PREFIXES = [
   '/api/data-analysis',
   '/api/search/global',
   '/api/shares',
+  '/api/integrations',
+  '/api/billing',
+  '/api/usage',
+  '/api/feedback',
+  '/api/changelog',
+  '/api/admin',
+  '/api/developer',
+  '/api/v1',
+  '/api/cms',
+  '/api/features',
+  '/api/privacy',
 ];
 
 /** True when `path` belongs to one of the engine route families. */
