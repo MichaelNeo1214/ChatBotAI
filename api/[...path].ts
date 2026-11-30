@@ -30,11 +30,14 @@
  *
  *     DATABASE_PATH=/tmp/chatbotai.db     (Vercel → Project → Settings → Env)
  *
- * When `VERCEL` is set and `DATABASE_PATH` is absent, this file defaults to
- * that path instead of the read-only project directory. `/tmp` is per-instance
+ * When the deployment is serverless — `VERCEL=1` / `VERCEL_ENV` —
+ * `src/config.ts` falls back to that path whenever DATABASE_PATH is unset or
+ * still points inside the read-only project directory. `/tmp` is per-instance
  * and does NOT survive a cold start, so the tree is durable only while the
  * instance is warm: treat the local server (or a hosted Postgres) as the
- * durable store and this as the parity path for the deployed demo.
+ * durable store and this as the parity path for the deployed demo. An
+ * ephemeral path is never refused unless the operator opts in with
+ * `ENGINE_REQUIRE_DURABLE_STORAGE=true`.
  *
  * If the database cannot be opened at all, every engine request answers
  * `503 storage_unavailable` with the reason, rather than pretending to work.
@@ -175,11 +178,10 @@ export default async function handler(req: Req, res: Res): Promise<void> {
     return;
   }
 
-  // A serverless filesystem has no writable project directory. Defaulting here
-  // (rather than in config.ts) keeps the local build's ./data/chatbot.db.
-  if ((process.env['DATABASE_PATH'] ?? '') === '' && (process.env['VERCEL'] ?? '') !== '') {
-    process.env['DATABASE_PATH'] = '/tmp/chatbotai.db';
-  }
+  // The read-only-filesystem fallback lives in config.resolveDatabasePath and
+  // runs while config is built — setting DATABASE_PATH here was too late, since
+  // `config` had already captured the project-relative default and every engine
+  // request then answered 503. Nothing to do at request time.
 
   // Surface durability on every engine response. A /tmp database works until
   // the instance is replaced, at which point the tree is gone; that must be

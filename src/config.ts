@@ -54,7 +54,40 @@ export function parseTrustProxy(raw: string): boolean | number | string {
   return raw;
 }
 
-const databasePath = str('DATABASE_PATH', './data/chatbot.db');
+/**
+ * True when this process runs on Vercel.
+ *
+ * `VERCEL=1` is set for builds and functions; `VERCEL_ENV` (production,
+ * preview, development) is set for deployed functions. Either is enough.
+ */
+export function isServerlessDeployment(): boolean {
+  return process.env['VERCEL'] === '1' || (process.env['VERCEL_ENV'] ?? '') !== '';
+}
+
+/**
+ * Resolves the SQLite file for this process, tolerating a read-only deployment.
+ *
+ * A serverless host mounts the project directory read-only, so the default
+ * `./data/chatbot.db` can be neither created nor opened there — every engine
+ * request answered 503. `/tmp` is the one writable location, so the path falls
+ * back to it when DATABASE_PATH is unset *or* still points inside the project
+ * directory. A path the operator chose elsewhere (a mounted volume) is kept
+ * as-is, and a local build never changes.
+ *
+ * This has to run while `config` is built. config is a snapshot taken at import
+ * time, so assigning `process.env.DATABASE_PATH` later (as the request handler
+ * used to) never reached `config.databasePath` that had already been frozen.
+ */
+export function resolveDatabasePath(raw: string, serverless = isServerlessDeployment()): string {
+  const absolute = path.isAbsolute(raw) ? raw : path.join(ROOT_DIR, raw);
+  if (!serverless) return absolute;
+
+  const relative = path.relative(ROOT_DIR, absolute);
+  const insideProject = relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+  return insideProject || raw.trim() === '' ? '/tmp/chatbotai.db' : absolute;
+}
+
+const databasePath = resolveDatabasePath(str('DATABASE_PATH', './data/chatbot.db'));
 
 /**
  * Where the free tier talks to by default.
@@ -142,8 +175,8 @@ export const config = {
   env: str('NODE_ENV', 'development'),
   port: int('PORT', 3000),
 
-  /** Absolute path to the SQLite file. */
-  databasePath: path.isAbsolute(databasePath) ? databasePath : path.join(ROOT_DIR, databasePath),
+  /** Absolute path to the SQLite file (see resolveDatabasePath). */
+  databasePath,
 
   provider: {
     name: resolveProviderName(str('AI_PROVIDER', ''), providerApiKey),

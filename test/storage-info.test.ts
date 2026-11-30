@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { classifyStoragePath, requireDurable } from '../src/services/storage-info.ts';
+import { resolveDatabasePath, ROOT_DIR } from '../src/config.ts';
 
 /**
  * The engine's durability classification.
@@ -34,6 +35,34 @@ describe('storage classification', () => {
 
   it('treats the temp directory itself as not durable', () => {
     assert.equal(classifyStoragePath(os.tmpdir()).durable, false);
+  });
+
+  // The Vercel deployment answered 503 on every engine route: the default
+  // ./data/chatbot.db sits in a read-only project directory, and the fallback
+  // was applied at request time, after config had already frozen the path.
+  it('moves the database out of a read-only project on a serverless host', () => {
+    assert.equal(resolveDatabasePath('', true), '/tmp/chatbotai.db');
+    assert.equal(resolveDatabasePath('./data/chatbot.db', true), '/tmp/chatbotai.db');
+    // An operator-chosen path outside the project (a mounted volume) is kept.
+    assert.equal(resolveDatabasePath('/var/lib/chatbotai/chatbot.db', true), '/var/lib/chatbotai/chatbot.db');
+  });
+
+  it('keeps the project-relative database for a local server', () => {
+    assert.equal(resolveDatabasePath('./data/chatbot.db', false), path.join(ROOT_DIR, 'data', 'chatbot.db'));
+    assert.equal(resolveDatabasePath('/tmp/explicit.db', false), '/tmp/explicit.db');
+  });
+
+  it('accepts the documented `true` for ENGINE_REQUIRE_DURABLE_STORAGE', () => {
+    const previous = process.env['ENGINE_REQUIRE_DURABLE_STORAGE'];
+    try {
+      process.env['ENGINE_REQUIRE_DURABLE_STORAGE'] = 'true';
+      assert.equal(requireDurable(), true);
+      process.env['ENGINE_REQUIRE_DURABLE_STORAGE'] = 'off';
+      assert.equal(requireDurable(), false);
+    } finally {
+      if (previous === undefined) delete process.env['ENGINE_REQUIRE_DURABLE_STORAGE'];
+      else process.env['ENGINE_REQUIRE_DURABLE_STORAGE'] = previous;
+    }
   });
 
   it('honours ENGINE_REQUIRE_DURABLE_STORAGE', () => {

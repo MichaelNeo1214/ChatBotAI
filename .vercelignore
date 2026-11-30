@@ -15,19 +15,25 @@
 !.env.example
 
 # The SQLite database: password hashes, session token hashes, every message.
-data/
+# Anchored to the repository root: an unanchored `data/` also matched
+# src/services/data/ and dropped the chart/table modules from the build.
+/data/
 *.db
 *.db-wal
 *.db-shm
 *.sqlite
 *.sqlite3
 
-# Not needed to build or serve
-test/
-supabase/
-.github/
-node_modules/
-coverage/
+# Not needed to build or serve.
+# Every directory rule is anchored (leading slash) for the same reason as
+# /data/ above: an unanchored `supabase/` also matched vendor/supabase/, so the
+# vendored Supabase SDK was never uploaded and /vendor/supabase/... answered
+# with the HTML 404 page ("MIME type ('text/html') is not executable").
+/test/
+/supabase/
+/.github/
+/node_modules/
+/coverage/
 *.log
 *.tsbuildinfo
 

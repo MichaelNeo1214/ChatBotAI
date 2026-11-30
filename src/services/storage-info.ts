@@ -78,7 +78,10 @@ export function engineStorageInfo(): StorageInfo {
  * The default is to serve and report: a demo deployment still gets a working
  * tree engine. Turning this on trades that for a guarantee — a request either
  * reaches durable storage or fails loudly, never quietly forgetting data.
+ *
+ * Off unless the operator opts in explicitly: `1`, `true`, `yes` or `on`.
  */
 export function requireDurable(): boolean {
-  return (process.env['ENGINE_REQUIRE_DURABLE_STORAGE'] ?? '') === '1';
+  const value = (process.env['ENGINE_REQUIRE_DURABLE_STORAGE'] ?? '').trim().toLowerCase();
+  return value === '1' || value === 'true' || value === 'yes' || value === 'on';
 }

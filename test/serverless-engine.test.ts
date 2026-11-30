@@ -144,6 +144,22 @@ describe('api/[...path] (Vercel) routing', () => {
     assert.equal(response.status, 401);
   });
 
+  // Live-deployment audit: /api/notifications/* and /api/voice/* answered 404
+  // while /api/chats answered 503, which meant those families were not listed
+  // in ENGINE_PREFIXES and fell through to engine_route_not_found. Every router
+  // mounted in src/app.ts must be reachable through the catch-all, except the
+  // four families that own their own function file in api/.
+  it('covers every router mounted in the Express app', async () => {
+    const { isEnginePath } = await import('../api/[...path].ts');
+    const app = readFileSync(path.join(process.cwd(), 'src', 'app.ts'), 'utf8');
+    const mounted = [...app.matchAll(/app\.use\('(\/api\/[^']*)'/g)].map((match) => match[1] ?? '');
+    const dedicated = new Set(['/api/auth', '/api/chat', '/api/health', '/api/image']);
+
+    assert.ok(mounted.length > 30, 'src/app.ts still mounts the routers');
+    const unreachable = [...new Set(mounted)].filter((prefix) => !dedicated.has(prefix) && !isEnginePath(prefix));
+    assert.deepEqual(unreachable, [], 'these API prefixes would 404 on Vercel');
+  });
+
   it('stamps every engine response with the storage durability', async () => {
     const response = await fetch(`${running.base}/api/models`);
     // This suite runs on a temp database, so the honest answer is ephemeral.
@@ -178,6 +194,20 @@ describe('vercel.json declarations', () => {
 
   it('declares the engine catch-all as a function', () => {
     assert.ok(config.functions?.['api/[...path].ts'], 'api/[...path].ts must be declared in vercel.json');
+  });
+
+  // An unanchored directory rule matches at every depth. `supabase/` therefore
+  // also excluded vendor/supabase/, so the SDK was never uploaded and the
+  // browser got the HTML 404 page ("MIME type ('text/html') is not executable"),
+  // and `data/` excluded src/services/data/ from the build.
+  it('anchors every directory rule in .vercelignore to the repo root', () => {
+    const ignore = readFileSync(path.join(root, '.vercelignore'), 'utf8')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line !== '' && !line.startsWith('#'));
+
+    const unanchoredDirectories = ignore.filter((line) => /^[\w.*-]+\/$/.test(line) && !line.startsWith('/'));
+    assert.deepEqual(unanchoredDirectories, [], 'directory rules must start with "/"');
   });
 
   it('does not rewrite an engine path somewhere else', () => {

@@ -201,4 +201,17 @@ describe('UI polish contracts', () => {
     assert.match(css, /\.settings-panel \.setting-label\s*\{[^}]*var\(--settings-text\)/);
     assert.match(css, /\.dd-trigger\s*\{[^}]*var\(--settings-hover\)/);
   });
+
+  // Live-site audit: the assistant banner and the web-search filter panel both
+  // carry `hidden`, but their class rules set `display: flex` — equal
+  // specificity to [hidden], declared later, so both painted on first load.
+  // The attribute is now authoritative, and the banner follows the theme.
+  it('the hidden attribute beats component display rules', () => {
+    assert.match(css, /\[hidden\]\s*\{[^}]*display:\s*none\s*!important/);
+    assert.match(css, /\.assistant-banner\s*\{[^}]*background:\s*var\(--bg-secondary\)/);
+    assert.match(css, /\.assistant-banner\s*\{[^}]*color:\s*var\(--text-primary\)/);
+    assert.match(css, /\.assistant-banner\s*\{[^}]*border-color:\s*var\(--border-color\)/);
+    assert.match(html, /class="assistant-banner" id="assistantBanner" hidden/);
+    assert.match(html, /class="ws-panel ws-filters" id="searchFilters" hidden/);
+  });
 });

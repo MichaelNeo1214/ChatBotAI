@@ -8096,3 +8096,42 @@ body.canvas-open .canvas-workspace { display: flex; }
         max-height: 30vh;
     }
 }
+
+/* ==========================================================================
+   Hidden means hidden, and the assistant banner follows the theme
+   ========================================================================== */
+
+/* `.assistant-banner` and `.ws-filters` paint a box from their class rule, and
+   a class selector has exactly the same specificity as the browser's built-in
+   `[hidden] { display: none }`. Declared later in this file, they won: the
+   "Assistant" banner and the whole search filter panel (TYPE, PUBLISHED, FROM,
+   TO, ONLY THESE DOMAINS, EXCLUDE DOMAINS) rendered on a fresh page load even
+   though both carry `hidden` in the markup. Declared last and unoverridable so
+   the attribute, not a component style, decides visibility. */
+[hidden] {
+    display: none !important;
+}
+
+/* The banner used to be a fixed light-indigo card, which read as a stark white
+   pill in dark mode. It now follows the same surface/text/border tokens as the
+   rest of the UI, so only an explicitly selected assistant shows it. */
+.assistant-banner {
+    border-color: var(--border-color);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+}
+
+.assistant-banner-main span {
+    color: var(--text-secondary);
+}
+
+.assistant-starter {
+    border-color: var(--border-color);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+}
+
+.assistant-starter:hover {
+    border-color: var(--accent-color);
+    background: var(--bg-tertiary);
+}

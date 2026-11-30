@@ -40,7 +40,7 @@ describe('script loading', () => {
   test('the service worker precaches both modules with a new cache version', () => {
     has(sw, "'/js/projects.js'", 'sw.js precache');
     has(sw, "'/js/global-search.js'", 'sw.js precache');
-    has(sw, /CACHE_NAME = 'chatbotai-static-v16'/, 'sw.js');
+    has(sw, /CACHE_NAME = 'chatbotai-static-v17'/, 'sw.js');
   });
 });
 
