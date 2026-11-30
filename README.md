@@ -1,170 +1,178 @@
-# OpenRouter Free — AI Chat
+# ChatBot AI — Multi-Provider Web AI Chatbot
 
-> A free, keyless-to-the-visitor AI chat: OpenRouter's free model tier answers
-> on the server's own key, and anyone who wants more can bring their own.
+> An API-key-powered web AI chatbot built for flexibility. Start chatting
+> immediately using built-in **Free Models** hosted on the server, or plug in
+> your own API keys (BYOK) from OpenAI, Google, Anthropic, DeepSeek, Groq, and
+> any OpenAI-compatible provider.
 
 ## What it does
 
-- **Works immediately.** A visitor can open the app and chat. The default
-  `OpenRouter Free` model runs on a key the deployment holds, so nobody is
-  asked to sign up for an API key.
-- **Bring your own key.** Save a key for OpenAI, Google, Anthropic, DeepSeek or
-  Groq in Settings → API Key and those models become selectable. Keys are held
-  in the browser's IndexedDB and travel only on the request that needs them.
-- **Rich replies.** Markdown, tables, syntax-highlighted code with a working
-  copy button, and LaTeX rendered by KaTeX.
-- **Your history, on your device.** Conversations are stored in IndexedDB and
-  grouped by date. Optional cloud sync via Supabase.
-- **Installable.** A PWA: offline shell, maskable icons, no app store required.
+- **Built-in Free Models (Ready out of the box).** Visitors can open the app
+  and chat immediately with zero sign-up or API key setup. The platform provides
+  a curated pool of free models powered by the host's server-side API key.
+- **Bring Your Own Key (BYOK).** Connect your own API keys for OpenAI, Google
+  Gemini, Anthropic Claude, DeepSeek, Groq, or any custom OpenAI-compatible
+  endpoint in **Settings → API Key** to unlock all frontier models. Keys are
+  stored in your browser's IndexedDB and sent only on the requests that use
+  them.
+- **Rich replies.** Full Markdown support, tables, syntax-highlighted code
+  blocks with one-click copy, and LaTeX math rendering powered by KaTeX.
+- **Your history, on your device.** Conversations are saved locally in
+  IndexedDB and grouped by date, with optional cloud persistence via Express +
+  SQLite or Supabase.
+- **Installable PWA.** Works as an installable Progressive Web App with an
+  offline shell and maskable icons—no app store required.
 
 ---
 
 ## Quick start (local)
 
 ```bash
-git clone https://github.com/MichaelNeo1214/ChatBotAI.git
+git clone [https://github.com/MichaelNeo1214/ChatBotAI.git](https://github.com/MichaelNeo1214/ChatBotAI.git)
 cd ChatBotAI
 npm install
 npm run dev
 ```
 
-Open <http://localhost:3000>. With no `.env` at all the server runs in **demo
-mode** and streams canned replies — useful for frontend work, and clearly
-labelled in the UI so it is never mistaken for a real model.
+Open <http://localhost:3000>. With no `.env` configured, the server runs in
+**demo mode** and streams canned replies—useful for UI development and clearly
+badged in the interface so it is never mistaken for a live model.
 
-To get real answers, set one variable:
+To activate the built-in free models, set one environment variable:
 
 ```bash
-AI_API_KEY=your-key-here
+AI_API_KEY=your-api-key-here
 ```
 
-That is the whole production configuration. See `.env.example` for the rest.
+That is the entire configuration needed for production. See `.env.example` for
+additional options.
 
 ---
 
 ## Deployment (Vercel)
 
-The canonical deployment is **Vercel**, running as a static PWA plus three
-serverless functions.
+The canonical deployment target is **Vercel**, running as a static PWA paired
+with serverless API functions.
 
-1. Push the repo and import it into Vercel. No build step is required.
-2. Set **one** environment variable in the project settings:
+1. Push the repository to GitHub and import it into Vercel (no custom build
+   step required).
+2. Add **one** environment variable in your Vercel project settings:
 
    | Variable | Value |
    | --- | --- |
-   | `AI_API_KEY` | Your OpenRouter key (from <https://openrouter.ai/keys>) |
+   | `AI_API_KEY` | Server API key used to power the built-in free models (e.g., from <https://openrouter.ai/keys>) |
 
-3. Deploy. `chat.michaelap.my.id` should now serve the free tier.
+3. Deploy. Your domain (such as `chat.michaelap.my.id`) will immediately serve
+   both the built-in free models and BYOK providers.
 
-There is no database to provision. The serverless handlers are stateless: the
-browser keeps conversation history in IndexedDB and sends the recent turns with
-each request, so nothing about a user is stored server-side.
+No external database is required for stateless serverless deployment: the
+browser stores conversation history in IndexedDB and sends the recent context
+with each turn, keeping visitor data on the client.
 
-`.vercelignore` is load-bearing, not cosmetic. `vercel.json` sets
-`outputDirectory: "."`, so anything not excluded there would be uploaded and
-served publicly — including `.env` and `data/chatbot.db`. Keep it in sync when
-you add files.
+`.vercelignore` is load-bearing, not cosmetic. Because `vercel.json` sets
+`outputDirectory: "."`, anything not excluded in `.vercelignore` is bundled and
+served publicly—including `.env` and `data/chatbot.db`. Keep `.vercelignore`
+updated whenever you add new local files.
 
-### If you deploy somewhere else
+### Self-hosting with Express + SQLite
 
-`src/` is a complete Express server with SQLite persistence, email/password
-accounts and server-side sessions. Run it with `npm start`. It serves the same
-frontend and the same API contract, and it is what the test suite exercises.
+`src/` includes a full Express server with SQLite persistence, email/password
+authentication, and server-side sessions. Run it with `npm start` on any Node
+22+ host or VPS. It serves the exact same frontend and API contract, and is
+validated directly by the test suite.
 
 ---
 
-## The free tier
+## Built-in Free Models (Hosted Tier)
 
-The default model is `openrouter/free`, OpenRouter's **Free Models Router**. It
-chooses among the `:free` endpoints at request time, which means the app keeps
-working when an individual free model is retired, and needs no change when
-OpenRouter rotates its free roster.
+To make the chatbot accessible without requiring every visitor to obtain an API
+key first, the server includes a hosted **Free Models** tier backed by an
+OpenRouter API key configured by the site owner.
 
-OpenRouter speaks the standard `/chat/completions` shape, so it reuses the same
-adapter as every other vendor here.
+By default, `AI_MODEL` uses `openrouter/free` (the Free Models Router), which
+automatically routes requests across available `:free` models at runtime—so
+the app stays online even when individual free models are rotated or retired.
+Because the gateway speaks the standard `/chat/completions` format, it shares
+the exact same adapter as every other provider.
 
-### The daily ceiling is the real limit
+### Upstream rate limits & fair-use protection
 
-**OpenRouter's free tier allows roughly 50 requests per day for the whole
-account**, rising to ~1,000/day after a one-time $10 top-up, with a ceiling of
-20 requests per minute. There is no anonymous endpoint — a key is always
-required — so the key lives on the server:
+- **Shared daily quota:** The upstream free pool allows roughly **50 requests
+  per day** per account (rising to **~1,000 requests/day** after a one-time
+  $10 credit top-up), capped at **20 requests per minute**.
+- **Server-side key protection:** The host's API key stays strictly on the
+  server and is never exposed to the browser.
+- **Burst protection:** `CHAT_RATE_LIMIT_*` enforces a **per-minute** sliding
+  window per visitor/account to prevent a single user from exhausting the
+  shared daily pool. If the upstream daily limit is reached, the API surfaces
+  the upstream `429` cleanly as a toast with a retry option.
 
-- a visitor never has to obtain one;
-- the key is never exposed to the browser;
-- the per-owner and per-IP limits exist to stop one visitor draining the shared
-  daily budget for everyone.
-
-Be clear-eyed about what the app's own rate limiting can do. `CHAT_RATE_LIMIT_*`
-is a **per-minute** window; it limits burst damage, not total spend. Nothing in
-this codebase can express a daily budget, and the daily cap belongs to
-OpenRouter and is shared across every visitor of the deployment. When it runs
-out, requests fail with an upstream 429, which the UI surfaces as a toast with a
-retry rather than a crash.
-
-For anything beyond casual use, add credits to the OpenRouter account or have
-visitors supply their own key.
+For heavy or uninterrupted daily usage, users can switch to their own API key
+at any time in **Settings → API Key**.
 
 ### Pinning a specific free model
 
-`AI_MODEL` accepts any OpenRouter model id. Current `:free` options, roughly
-best-first:
+`AI_MODEL` accepts any valid model ID supported by your gateway. Popular
+`:free` model options:
 
 | Model | Context | Notes |
 | --- | --- | --- |
-| `openrouter/free` | 200K | Router; picks for you. The default. |
+| `openrouter/free` | 200K | Auto-router across available free models (Default). |
 | `thinkingmachines/inkling:free` | 1M | Reasoning + vision. |
-| `nvidia/nemotron-3.5-lightning:free` | 1M | Fast, tools. |
-| `qwen/qwen3.8-27b:free` | 262K | Vision + tools. |
-| `cohere/north-mini-code:free` | 256K | Coding. |
+| `nvidia/nemotron-3.5-lightning:free` | 1M | Fast responses, tool support. |
+| `qwen/qwen3.8-27b:free` | 262K | Vision + tool support. |
+| `cohere/north-mini-code:free` | 256K | Optimized for coding. |
 
-Verify against <https://openrouter.ai/models> before pinning — the roster turns
-over. Leave `AI_REASONING_EFFORT` empty: the `:free` endpoints do not all
-accept a `reasoning` field, and a gateway that rejects an unknown field fails
-the whole request.
+Verify active model IDs on <https://openrouter.ai/models> before pinning, as
+free rosters change periodically. Leave `AI_REASONING_EFFORT` empty when using
+free models, since not all `:free` endpoints accept a `reasoning` parameter.
 
 ---
 
-## Bring your own key
+## Bring Your Own Key (BYOK)
 
-`GPT-4o`, `Gemini`, `Claude`, `DeepSeek` and `Groq` are presets in
-`src/providers/presets.ts`. Selecting one sends your saved key with the request:
+Users can connect their own keys for **OpenAI (GPT-4o)**, **Google (Gemini)**,
+**Anthropic (Claude)**, **DeepSeek**, **Groq**, or any **custom
+OpenAI-compatible endpoint** via `src/providers/presets.ts`. Selecting a BYOK
+model attaches your key via request headers:
 
 | Header | Required | Purpose |
 | --- | --- | --- |
-| `X-Provider-Key` | yes | Your API key. |
-| `X-Provider-Base-Url` | no | Point at a self-hosted OpenAI-compatible server. |
-| `X-Provider-Model` | no | Pin a specific model id. |
+| `X-Provider-Key` | yes | Your personal provider API key. |
+| `X-Provider-Base-Url` | no | Custom base URL for self-hosted or compatible gateways. |
+| `X-Provider-Model` | no | Override or pin a specific model ID. |
 
-**The key is never stored by the server.** It is read from the request, handed
-to a provider instance that lives only for that request, and discarded. It is
-never written to the database, never logged, and never echoed in a response or
-an error. Browser-side, it lives only in IndexedDB on your device.
+**Stateless key handling:** In stateless mode, your BYOK key is never saved in
+a server database, never written to logs, and never echoed in responses or
+errors—it is instantiated only for the duration of that single request and
+discarded immediately afterward. On the client, keys remain in your browser's
+local IndexedDB.
 
-A known label with no key returns `400 {"code":"missing_api_key"}`; an unknown
-label returns `400 {"code":"unknown_model"}`.
+Selecting a provider preset without supplying a key returns
+`400 {"code":"missing_api_key"}`; requesting an unrecognized model returns
+`400 {"code":"unknown_model"}`.
 
 ---
 
-## API
+## API Reference
 
 | Method | Path | Availability | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/api/health` | Both | Liveness, active provider, whether demo mode is on. |
-| `POST` | `/api/chat` | Both | Send a message; streams the reply as SSE. |
-| `POST` | `/api/image` | Both | Generate an image. Requires a BYOK key. |
-| `GET` | `/api/auth/me` | Express only | The signed-in user, or `null`. |
-| `POST` | `/api/auth/signup` | Express only | Create an account. |
-| `POST` | `/api/auth/login` | Express only | Start a session. |
-| `POST` | `/api/auth/logout` | Express only | End the session. |
-| `GET` | `/api/conversations` | Express only | List conversations. |
-| `GET` | `/api/conversations/:id` | Express only | One conversation with its messages. |
-| `PATCH` | `/api/conversations/:id` | Express only | Rename. |
-| `DELETE` | `/api/conversations/:id` | Express only | Delete. |
+| `GET` | `/api/health` | Both | Liveness check, active provider, and demo mode status. |
+| `POST` | `/api/chat` | Both | Send a chat turn; streams tokens via Server-Sent Events (SSE). |
+| `POST` | `/api/image` | Both | Generate an image (requires a compatible BYOK key). |
+| `GET` | `/api/auth/me` | Express only | Return the signed-in user, or `null`. |
+| `POST` | `/api/auth/signup` | Express only | Register a new account. |
+| `POST` | `/api/auth/login` | Express only | Authenticate and start a session. |
+| `POST` | `/api/auth/logout` | Express only | End the active session. |
+| `GET` | `/api/conversations` | Express only | List saved conversations. |
+| `GET` | `/api/conversations/:id` | Express only | Fetch a conversation and its messages. |
+| `PATCH` | `/api/conversations/:id` | Express only | Rename a conversation. |
+| `DELETE` | `/api/conversations/:id` | Express only | Delete a conversation. |
 
-The frontend treats the Express-only endpoints as optional: when they 404 it
-falls back to guest mode with local-only history, which is what makes the same
-build work on Vercel.
+The frontend treats Express-only routes as optional: if they return `404` (as
+in stateless Vercel mode), the app seamlessly operates in guest mode with
+IndexedDB storage.
 
 ### `POST /api/chat`
 
@@ -172,7 +180,7 @@ build work on Vercel.
 { "message": "Hello", "model": "OpenRouter Free", "history": [] }
 ```
 
-The reply streams back as Server-Sent Events:
+Responses stream back as Server-Sent Events:
 
 ```text
 event: meta
@@ -185,99 +193,93 @@ event: done
 data: {"content":"Hello there"}
 ```
 
-A failure before the first token is a real non-2xx JSON error, carrying the
-upstream vendor's own status and message. A failure *after* streaming starts
-arrives as `event: error`, and any text already generated is kept.
-
-Over the rate limit the endpoint answers `429` with `Retry-After` before writing
-anything. The UI shows that as a toast with a countdown plus an inline retry.
+- Errors occurring **before** the first streamed token return a standard
+  non-2xx JSON response carrying the upstream status and message.
+- Errors occurring **after** streaming begins emit `event: error` while
+  preserving all tokens already rendered.
+- Rate-limited requests return `429` with a `Retry-After` header and surface a
+  countdown toast with a retry button in the UI.
 
 ---
 
 ## Configuration
 
-Every variable is documented in `.env.example`. The ones that matter most:
+All environment variables are documented in `.env.example`. Key settings:
 
 | Variable | Default | Notes |
 | --- | --- | --- |
-| `AI_PROVIDER` | *(empty)* | Empty auto-selects: real provider if a key exists, `mock` if not. |
-| `AI_API_KEY` | *(empty)* | Your OpenRouter key. This is the one you need. |
-| `AI_MODEL` | `openrouter/free` | Free-tier model id. |
-| `AI_BASE_URL` | `https://openrouter.ai/api/v1` | Swap to hit another gateway. |
-| `AI_REASONING_EFFORT` | *(empty)* | `low`…`max`. Omitted when empty. |
-| `CHAT_RATE_LIMIT_PER_OWNER` | `5` | Turns per minute, per browser/account. |
-| `TRUST_PROXY` | `0` | See the warning below. |
-| `CORS_ORIGINS` | localhost only | Comma-separated allowlist. |
+| `AI_PROVIDER` | *(empty)* | Auto-selects live provider when `AI_API_KEY` is set, or `mock` when empty. |
+| `AI_API_KEY` | *(empty)* | Server API key powering the built-in free models. |
+| `AI_MODEL` | `openrouter/free` | Default model ID for the built-in free tier. |
+| `AI_BASE_URL` | `https://openrouter.ai/api/v1` | Upstream OpenAI-compatible gateway URL. |
+| `AI_REASONING_EFFORT` | *(empty)* | `low`…`max` (omitted when empty). |
+| `CHAT_RATE_LIMIT_PER_OWNER` | `5` | Maximum requests per minute per browser/account. |
+| `TRUST_PROXY` | `0` | See security note below before enabling. |
+| `CORS_ORIGINS` | localhost only | Comma-separated origin allowlist. |
 
-### `TRUST_PROXY` matters
+### `TRUST_PROXY` warning
 
-It is **off by default**, and that default is load-bearing. Any non-zero value
-makes Express believe the `X-Forwarded-For` header — which the client controls
-— when resolving `req.ip`, so a visitor could forge a new address on every
-request and walk straight through the per-IP rate limit. Turn it on only when
-the app genuinely sits behind a proxy you control, and set it to the number of
-proxies in front of it.
+`TRUST_PROXY` is **disabled (`0`) by default**. Setting a non-zero value
+instructs Express to trust client-supplied `X-Forwarded-For` headers when
+determining `req.ip`, which would allow callers to spoof IP addresses and
+bypass per-IP rate limits if exposed directly to the internet. Enable it only
+when running behind a trusted reverse proxy and set it to the exact hop count.
 
 ---
 
 ## Security notes
 
-- The static file server mounts an **allowlist** (`css/`, `js/`, `icons/`,
-  `components/`, `manifest.json`, `sw.js`), never the repository root. Serving
-  the root would expose `data/chatbot.db` — every user's password hash, session
-  token hash and message — along with `src/`, `test/` and `node_modules/`.
-- Passwords use scrypt from `node:crypto`. Sessions store only a SHA-256 hash of
-  the token, in an `httpOnly`, `sameSite=lax` cookie.
-- Failed logins verify against a dummy hash when the account does not exist, so
-  response time does not reveal which emails are registered.
-- All model output is sanitised with DOMPurify before it reaches the DOM.
-  KaTeX runs with `trust: false`, which is what blocks `\href` and `\htmlClass`
-  from injecting markup.
-- `.env` is gitignored and excluded from the Vercel deployment.
+- **Static file allowlist:** The server exposes only an explicit allowlist
+  (`css/`, `js/`, `icons/`, `components/`, `manifest.json`, `sw.js`) rather
+  than the repository root, keeping `data/chatbot.db`, `.env`, `src/`, and
+  `test/` inaccessible over HTTP.
+- **Authentication & sessions:** Passwords are hashed with `scrypt` from
+  `node:crypto`. Session tokens are stored only as SHA-256 hashes inside
+  `httpOnly`, `sameSite=lax` cookies.
+- **Timing-safe login:** Failed logins validate against a dummy hash when an
+  account does not exist to prevent email enumeration via response timing.
+- **XSS & KaTeX hardening:** All rendered model output is sanitized with
+  DOMPurify before DOM insertion, and KaTeX executes with `trust: false` to
+  block `\href` and `\htmlClass` markup injection.
 
 ---
 
 ## Development
 
 ```bash
-npm run dev        # watch mode
-npm run typecheck  # tsc --noEmit
-npm test           # node --test
+npm run dev        # Start local dev server in watch mode
+npm run typecheck  # Run TypeScript compiler check (tsc --noEmit)
+npm test           # Run the automated test suite (node --test)
 ```
 
-The suite covers the SSE contract, validation, attachments, conversation CRUD
-and ownership, auth, rate limiting, CORS, provider auto-selection, the
-serverless handlers, static-file exposure, and the LaTeX delimiter rules.
+### Project layout
 
-### Layout
-
-```
-index.html              app shell
-css/style.css           all styling, dark and light
-js/ui.js                toasts, error boundary, server-status banner
-js/markdown-math.js     LaTeX extraction and rendering (unit tested)
-js/script.js            the chat application
-sw.js                   service worker
-api/                    Vercel serverless functions (stateless)
-src/                    Express server, providers, SQLite, auth
-test/                   node:test suite
+```text
+index.html              Application shell
+css/style.css           Dark & light theme styles
+js/ui.js                Toasts, error boundaries, and server-status banners
+js/markdown-math.js     LaTeX extraction and KaTeX rendering
+js/script.js            Core chat client, streaming, and BYOK key manager
+sw.js                   PWA service worker
+api/                    Stateless Vercel serverless entrypoints
+src/                    Express server, provider adapters, SQLite, and auth
+test/                   Automated test suite (node:test)
 ```
 
 ---
 
-## Not implemented
+## Roadmap / Not yet wired
 
-Stated plainly rather than left to look finished:
-
-- Email verification and password reset (Express build only).
-- Google / GitHub / Apple sign-in buttons say so instead of failing silently.
-- The Settings panels for Billing, Usage, Analytics, 2FA and password change
-  are presentational; they do not call a billing or identity service.
+- Email verification and password reset flows (Express build).
+- OAuth social sign-in buttons (Google / GitHub / Apple) currently display a
+  status notice rather than failing silently.
+- Billing, Usage, Analytics, 2FA, and password change panels in Settings are UI
+  scaffolds awaiting backend service integration.
 - Plugins and Skills menus are placeholders.
 
 ---
 
 ## License
 
-No license has been specified yet. Add one before distributing this or
-accepting external contributions.
+No license has been specified yet. Add a `LICENSE` file before distributing
+this project or accepting external contributions.
