@@ -13,7 +13,10 @@
  *
  * `api/[...path].ts` is a catch-all, so it receives exactly those paths. Vercel
  * still prefers a more specific file, so `/api/chat`, `/api/image`,
- * `/api/health`, `/api/title` and `/api/auth/*` keep their own handlers.
+ * `/api/health` and `/api/title` keep their own handlers. `/api/auth/*` used to
+ * have its own Supabase-backed files; they never shared the Express session
+ * store, so sign-in on one path left the other signed out. Auth is now served
+ * here like every other engine family.
  *
  * ## What it does
  *
@@ -33,11 +36,13 @@
  * When the deployment is serverless — `VERCEL=1` / `VERCEL_ENV` —
  * `src/config.ts` falls back to that path whenever DATABASE_PATH is unset or
  * still points inside the read-only project directory. `/tmp` is per-instance
- * and does NOT survive a cold start, so the tree is durable only while the
- * instance is warm: treat the local server (or a hosted Postgres) as the
- * durable store and this as the parity path for the deployed demo. An
- * ephemeral path is never refused unless the operator opts in with
- * `ENGINE_REQUIRE_DURABLE_STORAGE=true`.
+ * and does NOT survive a cold start, so with no mirror the tree is durable only
+ * while the instance is warm. Setting `TURSO_DATABASE_URL` +
+ * `TURSO_AUTH_TOKEN` makes `src/db/durable.ts` restore the last snapshot into
+ * `/tmp` before this handler opens the database and upload a consistent copy
+ * (`VACUUM INTO`) after each write; responses then carry
+ * `X-Engine-Storage: mirrored`. An ephemeral path with no mirror is never
+ * refused unless the operator opts in with `ENGINE_REQUIRE_DURABLE_STORAGE=true`.
  *
  * If the database cannot be opened at all, every engine request answers
  * `503 storage_unavailable` with the reason, rather than pretending to work.
@@ -45,6 +50,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { engineStorageInfo } from '../src/services/storage-info.ts';
 import { inspectRequestTarget } from '../src/middleware/path-guard.ts';
+import {
+  durableMirrorConfigured,
+  ensureDurableRestored,
+  flushPendingPersist,
+} from '../src/db/durable.ts';
 
 type Req = IncomingMessage & { body?: unknown; _body?: boolean };
 type Res = ServerResponse;
@@ -67,9 +77,8 @@ type Res = ServerResponse;
  * fails if the two lists drift apart.
  */
 const ENGINE_PREFIXES = [
-  // Auth handles its own files for signup/login/me/logout/account, but the
-  // Google and password-reset endpoints only exist in the Express router, so
-  // the catch-all must own those subpaths for them to work on Vercel.
+  // The whole family: there is no second auth implementation, and `vercel.json`
+  // rewrites `/api/auth/:path*` here so nested paths reach it too.
   '/api/auth',
   '/api/canvas',
   '/api/chats',
@@ -217,9 +226,22 @@ export default async function handler(req: Req, res: Res): Promise<void> {
   // Surface durability on every engine response. A /tmp database works until
   // the instance is replaced, at which point the tree is gone; that must be
   // visible rather than discovered later.
+  // A /tmp database backed by the Turso mirror survives a cold start, so it is
+  // reported as mirrored rather than ephemeral. Restoring first is essential:
+  // the engine's database layer opens lazily but eagerly at module import, so
+  // the snapshot must be on disk before storageFailure() imports it.
+  const mirrored = durableMirrorConfigured();
+  if (mirrored) {
+    const { config } = await import('../src/config.ts');
+    await ensureDurableRestored(config.databasePath);
+  }
+
   const storage = engineStorageInfo();
-  res.setHeader('X-Engine-Storage', storage.durable ? 'durable' : 'ephemeral');
-  if (!storage.durable && !warnedAboutStorage) {
+  res.setHeader(
+    'X-Engine-Storage',
+    storage.durable ? 'durable' : mirrored ? 'mirrored' : 'ephemeral',
+  );
+  if (!storage.durable && !mirrored && !warnedAboutStorage) {
     warnedAboutStorage = true;
     console.warn(`[api/engine] ${storage.reason} ${storage.remedy ?? ''}`.trim());
   }
@@ -259,6 +281,12 @@ export default async function handler(req: Req, res: Res): Promise<void> {
   // json parser would then read an empty stream and replace the body with {},
   // so the already-parsed body is flagged as read and left alone.
   if (req.body !== undefined && req.body !== null) req._body = true;
+
+  // An instance can be frozen soon after a response, before the debounced
+  // upload timer fires. Uploading when the response finishes gives the write a
+  // chance to reach durable storage; a failure is logged, never surfaced to the
+  // caller, and the local database stays authoritative.
+  if (mirrored) res.once('finish', () => void flushPendingPersist());
 
   // The app routes on req.url, which must be the caller's URL, not this file's.
   req.url = url;

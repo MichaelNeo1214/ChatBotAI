@@ -67,7 +67,89 @@ const statements = {
   listMessages: db.prepare(
     `SELECT * FROM messages WHERE conversation_id = ? ORDER BY created_at, rowid`,
   ),
+  /** Raw owner lookup, used to refuse a sync that targets someone else's id. */
+  conversationOwner: db.prepare(
+    `SELECT COALESCE(user_id, anonymous_id) AS owner_id FROM conversations WHERE id = ?`,
+  ),
+  insertSyncedConversation: db.prepare(
+    `INSERT INTO conversations (id, user_id, anonymous_id, title, model_id, created_at, updated_at)
+     VALUES (
+       ?,
+       (SELECT id FROM users WHERE id = ?),
+       CASE WHEN EXISTS (SELECT id FROM users WHERE id = ?) THEN NULL ELSE ? END,
+       ?, ?, ?, ?
+     )
+     ON CONFLICT(id) DO UPDATE SET
+       title = excluded.title,
+       model_id = excluded.model_id,
+       updated_at = excluded.updated_at`,
+  ),
+  /**
+   * Only ever rewrites a message inside its own conversation. A client-supplied
+   * id that already belongs to another thread is left untouched rather than
+   * letting one account overwrite another's transcript.
+   */
+  upsertSyncedMessage: db.prepare(
+    `INSERT INTO messages (id, conversation_id, role, content, status, created_at)
+     VALUES (?, ?, ?, ?, 'completed', ?)
+     ON CONFLICT(id) DO UPDATE SET content = excluded.content, created_at = excluded.created_at
+     WHERE messages.conversation_id = excluded.conversation_id`,
+  ),
 };
+
+/** One conversation with its full transcript, in the shape the client syncs. */
+export interface SyncedConversation {
+  id: string;
+  title: string;
+  model: string | null;
+  created_at: string;
+  updated_at: string;
+  messages: Array<{ id: string; role: string; content: string; created_at: string }>;
+}
+
+/** True when `id` is not owned by `ownerId`. */
+export function isConversationOwnedByOther(id: string, ownerId: string): boolean {
+  const row = statements.conversationOwner.get(id) as { owner_id?: string } | undefined;
+  if (row === undefined) return false;
+  return row.owner_id !== ownerId;
+}
+
+/**
+ * Writes one client conversation and its messages, idempotently.
+ *
+ * Used by POST /api/conversations/sync for two jobs: uploading chats made while
+ * signed out (the guest-to-account migration) and pushing a device's history
+ * after sign-in. The caller has already checked ownership; `isConversationOwnedByOther`
+ * is the guard that stops a crafted id from rewriting another account's thread.
+ */
+export function upsertSyncedConversation(
+  ownerId: string,
+  data: SyncedConversation,
+): number {
+  statements.insertSyncedConversation.run(
+    data.id,
+    ownerId,
+    ownerId,
+    ownerId,
+    data.title,
+    data.model,
+    data.created_at,
+    data.updated_at,
+  );
+
+  let written = 0;
+  for (const message of data.messages) {
+    const result = statements.upsertSyncedMessage.run(
+      message.id,
+      data.id,
+      message.role,
+      message.content,
+      message.created_at,
+    );
+    if (result.changes > 0) written++;
+  }
+  return written;
+}
 
 /** Derives a sidebar title from the first thing the user said. */
 export function titleFromMessage(text: string): string {
@@ -124,6 +206,26 @@ export function deleteConversation(id: string, ownerId: string): boolean {
 
 export function listMessages(conversationId: string): MessageRow[] {
   return statements.listMessages.all(conversationId) as unknown as MessageRow[];
+}
+
+/** Every conversation plus its transcript, for GET /api/conversations/sync. */
+export function listConversationsWithMessages(
+  ownerId: string,
+  limit = 100,
+): SyncedConversation[] {
+  return listConversations(ownerId, limit).map((conversation) => ({
+    id: conversation.id,
+    title: conversation.title,
+    model: conversation.model ?? null,
+    created_at: conversation.created_at,
+    updated_at: conversation.updated_at,
+    messages: listMessages(conversation.id).map((message) => ({
+      id: message.id,
+      role: message.role,
+      content: message.content,
+      created_at: message.created_at,
+    })),
+  }));
 }
 
 export function addMessage(

@@ -38,10 +38,53 @@ describe('CSP does not break the auth page', () => {
     assert.match(scriptSrc, /'unsafe-eval'/);
   });
 
-  it('the auth page does not need a third-party origin', () => {
+  // Live production bug: signInWithPopup failed with `auth/internal-error`
+  // because firebase-auth-compat injects apis.google.com/js/api.js and the
+  // Google Sign-In helpers at popup time, and script-src blocked both.
+  it('the auth page allows the Firebase/Google popup scripts', () => {
     const csp = cspFor('/components/auth/(.*)');
+    for (const host of [
+      'https://apis.google.com',
+      'https://www.gstatic.com',
+      'https://accounts.google.com',
+    ]) {
+      assert.ok(directive(csp, 'script-src').includes(host), `script-src must allow ${host}`);
+      // A browser that enforces script-src-elem ignores script-src for
+      // <script src>, so the element policy must carry the same hosts.
+      assert.ok(directive(csp, 'script-src-elem').includes(host), `script-src-elem must allow ${host}`);
+    }
+  });
+
+  it('the auth page can reach the Firebase auth, token and Firestore hosts', () => {
+    const connect = directive(cspFor('/components/auth/(.*)'), 'connect-src');
+    for (const host of [
+      'https://identitytoolkit.googleapis.com',
+      'https://securetoken.googleapis.com',
+      'https://www.googleapis.com',
+      'https://firestore.googleapis.com',
+      'https://*.firebaseapp.com',
+    ]) {
+      assert.ok(connect.includes(host), `connect-src must allow ${host}`);
+    }
+  });
+
+  it('the auth page can frame the Google account chooser and show an avatar', () => {
+    const csp = cspFor('/components/auth/(.*)');
+    assert.ok(directive(csp, 'frame-src').includes('https://accounts.google.com'));
+    assert.ok(directive(csp, 'frame-src').includes('https://*.firebaseapp.com'));
+    assert.ok(directive(csp, 'img-src').includes('https://*.googleusercontent.com'));
+    assert.ok(directive(csp, 'img-src').includes('https://lh3.googleusercontent.com'));
+    // Still no unpinned CDN for the app itself.
     assert.doesNotMatch(csp, /unpkg\.com|cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net/);
-    assert.equal(directive(csp, 'script-src'), "'self' 'unsafe-eval' 'unsafe-inline'");
+  });
+
+  it('keeps the same Google hosts in the Express header', () => {
+    // The local Express server sets the CSP itself; a fix applied only to
+    // vercel.json would leave `npm start` broken.
+    assert.match(app, /https:\/\/apis\.google\.com/);
+    assert.match(app, /https:\/\/www\.gstatic\.com/);
+    assert.match(app, /script-src-elem/);
+    assert.match(app, /https:\/\/firestore\.googleapis\.com/);
   });
 
   it('the main app keeps the strict policy', () => {
@@ -98,7 +141,9 @@ describe('CSP does not break the auth page', () => {
   it('Express applies the same split', () => {
     assert.match(app, /const isAuthPage = req\.path\.indexOf\('\/components\/auth\/'\) === 0;/, 'src/app.ts');
     assert.match(app, /'unsafe-inline'/, 'src/app.ts');
-    assert.match(app, /\? "'self' 'unsafe-eval' 'unsafe-inline'"/, 'auth script-src');
+    // The auth branch keeps Babel's inline/eval needs and adds the Google
+    // popup hosts; the main branch is still exactly 'self'.
+    assert.match(app, /'unsafe-eval' 'unsafe-inline' https:\/\/apis\.google\.com/, 'auth script-src');
     assert.match(app, /: "'self'";/, 'main script-src');
   });
 

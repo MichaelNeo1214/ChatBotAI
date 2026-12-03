@@ -177,7 +177,9 @@ describe('search UI styles', () => {
   });
 
   it('keeps the content security policy strict for images', () => {
-    assert.match(expressApp, /img-src 'self' data: blob:/);
+    // The main app keeps images local/data/blob. The auth page adds the Google
+    // avatar hosts, which is why the non-auth branch is asserted explicitly.
+    assert.match(expressApp, /: "'self' data: blob:"/);
     assert.equal(/img-src [^;]*https:/.test(expressApp), false);
   });
 });

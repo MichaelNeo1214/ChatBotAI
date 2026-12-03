@@ -65,9 +65,36 @@ with serverless API functions.
 3. Deploy. Your domain (such as `chat.michaelap.my.id`) will immediately serve
    both the built-in free models and BYOK providers.
 
-No external database is required for stateless serverless deployment: the
-browser stores conversation history in IndexedDB and sends the recent context
-with each turn, keeping visitor data on the client.
+No external database is required to boot: the browser stores conversation
+history in IndexedDB and sends the recent context with each turn, keeping
+visitor data on the client.
+
+### Persistent cloud storage on Vercel (zero data loss)
+
+Vercel mounts the project read-only, so the account and conversation engine
+keeps its SQLite file in `/tmp`. `/tmp` is per-instance: after a cold start a
+fresh instance begins with an empty database and every account, chat and
+encrypted BYOK record written by the previous instance is gone. To make the
+deployment durable, set two variables (Turso's free tier is enough):
+
+| Variable | Value |
+| --- | --- |
+| `TURSO_DATABASE_URL` | `libsql://your-db-your-name.turso.io` |
+| `TURSO_AUTH_TOKEN` | a database token from `turso db tokens create` |
+
+With them set, `src/db/durable.ts` restores the last snapshot into `/tmp`
+before the engine opens the database and uploads a consistent copy (`VACUUM
+INTO`) after every write. A request served from a mirrored instance returns
+`X-Engine-Storage: mirrored`, and `GET /api/storage` reports the mirror's
+state. Without them nothing breaks: the app still serves, and `/api/storage`
+reports `durable: false` so the risk is visible instead of silent.
+
+Serverless routing detail: in a plain `@vercel/node` project a
+`[...path].ts` function matches only one path segment, so `vercel.json`
+rewrites every engine family (`/api/auth/:path*` included) to
+`/api/[...path]`. That is what makes the deployed build run the same Express
+engine, sessions and storage as a local `npm start`; `api/auth/*` no longer
+exists, so there is exactly one authentication implementation.
 
 `.vercelignore` is load-bearing, not cosmetic. Because `vercel.json` sets
 `outputDirectory: "."`, anything not excluded in `.vercelignore` is bundled and
@@ -161,18 +188,20 @@ Selecting a provider preset without supplying a key returns
 | `GET` | `/api/health` | Both | Liveness check, active provider, and demo mode status. |
 | `POST` | `/api/chat` | Both | Send a chat turn; streams tokens via Server-Sent Events (SSE). |
 | `POST` | `/api/image` | Both | Generate an image (requires a compatible BYOK key). |
-| `GET` | `/api/auth/me` | Express only | Return the signed-in user, or `null`. |
-| `POST` | `/api/auth/signup` | Express only | Register a new account. |
-| `POST` | `/api/auth/login` | Express only | Authenticate and start a session. |
-| `POST` | `/api/auth/logout` | Express only | End the active session. |
+| `GET` | `/api/auth/me` | Both | Return the signed-in user, or `null`. |
+| `POST` | `/api/auth/signup` | Both | Register a new account. |
+| `POST` | `/api/auth/login` | Both | Authenticate and start a session. |
+| `POST` | `/api/auth/logout` | Both | End the active session. |
 | `GET` | `/api/auth/firebase-config` | Both | Public Firebase web config, or `{ enabled: false }`. |
 | `POST` | `/api/auth/google` | Both | Exchange a Firebase ID token for a session. |
 | `POST` | `/api/auth/password-reset/request` | Both | Email a single-use reset link (always `200`). |
 | `POST` | `/api/auth/password-reset/confirm` | Both | Set the new password, revoke old sessions. |
-| `GET` | `/api/conversations` | Express only | List saved conversations. |
-| `GET` | `/api/conversations/:id` | Express only | Fetch a conversation and its messages. |
-| `PATCH` | `/api/conversations/:id` | Express only | Rename a conversation. |
-| `DELETE` | `/api/conversations/:id` | Express only | Delete a conversation. |
+| `GET` | `/api/conversations` | Both | List saved conversations. |
+| `GET` | `/api/conversations/:id` | Both | Fetch a conversation and its messages. |
+| `PATCH` | `/api/conversations/:id` | Both | Rename a conversation. |
+| `DELETE` | `/api/conversations/:id` | Both | Delete a conversation. |
+| `GET` | `/api/conversations/sync` | Both | Every conversation plus its transcript (account hydration). |
+| `POST` | `/api/conversations/sync` | Both | Upload local chats, idempotently, scoped to the caller. |
 
 The frontend treats Express-only routes as optional: if they return `404` (as
 in stateless Vercel mode), the app seamlessly operates in guest mode with

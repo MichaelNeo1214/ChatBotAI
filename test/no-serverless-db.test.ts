@@ -178,22 +178,16 @@ describe('serverless auth routing', () => {
     }
   });
 
-  it('serves the bare /api/auth route too', () => {
-    assert.ok(
-      existsSync(path.join(ROOT, 'api', 'auth', 'index.ts')),
-      'api/auth/index.ts must exist to serve /api/auth',
-    );
+  it('serves the bare /api/auth route through the engine too', () => {
+    // There is exactly one auth implementation. The catch-all owns the whole
+    // family, including the bare path, because api/auth/ no longer exists.
+    assert.equal(existsSync(path.join(ROOT, 'api', 'auth')), false, 'api/auth must be gone');
+    const engine = readFileSync(path.join(ROOT, 'api', '[...path].ts'), 'utf8');
+    assert.match(engine, /'\/api\/auth'/, 'the engine must claim /api/auth');
   });
 
-  it('every auth handler default-exports the shared implementation', () => {
-    for (const file of readdirSync(path.join(ROOT, 'api', 'auth'))) {
-      if (!file.endsWith('.ts')) continue;
-      const source = readFileSync(path.join(ROOT, 'api', 'auth', file), 'utf8');
-      assert.match(
-        source,
-        /export default handler|export default async function handler/,
-        `api/auth/${file} must default-export a handler`,
-      );
-    }
+  it('the catch-all default-exports a handler', () => {
+    const source = readFileSync(path.join(ROOT, 'api', '[...path].ts'), 'utf8');
+    assert.match(source, /export default async function handler/);
   });
 });

@@ -153,7 +153,7 @@ describe('api/[...path] (Vercel) routing', () => {
     const { isEnginePath } = await import('../api/[...path].ts');
     const app = readFileSync(path.join(process.cwd(), 'src', 'app.ts'), 'utf8');
     const mounted = [...app.matchAll(/app\.use\('(\/api\/[^']*)'/g)].map((match) => match[1] ?? '');
-    const dedicated = new Set(['/api/auth', '/api/chat', '/api/health', '/api/image']);
+    const dedicated = new Set(['/api/chat', '/api/health', '/api/image']);
 
     assert.ok(mounted.length > 30, 'src/app.ts still mounts the routers');
     const unreachable = [...new Set(mounted)].filter((prefix) => !dedicated.has(prefix) && !isEnginePath(prefix));
@@ -307,16 +307,12 @@ describe('vercel.json declarations', () => {
     // already reaches the second one.
     const patterns = splat.map((source) => patternOf(source));
     const missing = prefixes
-      // /api/auth keeps dedicated Supabase-backed function files for signup,
-      // login, me, logout, logout-all and account, so only its Google and
-      // password-reset subpaths belong to the engine.
-      .filter((prefix) => prefix !== '/api/auth')
       .filter((prefix) => !patterns.some((pattern) => pattern.test(`${prefix}/probe`)));
     assert.deepEqual(missing, [], 'these families would 404 on any nested path');
 
-    for (const owned of ['/api/auth/google', '/api/auth/firebase-config', '/api/auth/password-reset/:path*']) {
-      assert.ok(splat.includes(owned), `${owned} must reach the engine`);
-    }
+    // Auth has a single implementation now, so the whole family belongs to the
+    // engine rather than the six standalone Supabase files that used to exist.
+    assert.ok(splat.includes('/api/auth/:path*'), '/api/auth/:path* must reach the engine');
   });
 
   // The rewrites run before filesystem routing, so a splat that also matches a
@@ -327,19 +323,7 @@ describe('vercel.json declarations', () => {
       pattern: patternOf(rewrite.source),
     }));
 
-    const dedicated = [
-      '/api/chat',
-      '/api/image',
-      '/api/health',
-      '/api/title',
-      '/api/auth',
-      '/api/auth/signup',
-      '/api/auth/login',
-      '/api/auth/me',
-      '/api/auth/logout',
-      '/api/auth/logout-all',
-      '/api/auth/account',
-    ];
+    const dedicated = ['/api/chat', '/api/image', '/api/health', '/api/title'];
 
     for (const pathname of dedicated) {
       const shadowed = matchers.filter((matcher) => matcher.pattern.test(pathname)).map((matcher) => matcher.source);

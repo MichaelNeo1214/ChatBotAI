@@ -1046,12 +1046,6 @@
                             auth: !!(info && info.auth === true),
                             conversations: !!(info && info.conversations === true)
                         };
-                        // The anon key is publishable by design; RLS is what
-                        // protects the rows.
-                        if (info && info.supabase && typeof info.supabase.url === 'string') {
-                            SUPA_URL = info.supabase.url;
-                            SUPA_KEY = typeof info.supabase.anonKey === 'string' ? info.supabase.anonKey : '';
-                        }
                     }
                 } catch (e) {
                     // Offline or cold-starting. Leave null so the next call retries.
@@ -1112,6 +1106,12 @@
                 appliedOwner = ownerKey();
                 renderFooter();
                 notifyAccountPanel();
+                // Cloud sync keys off the session, so it is told exactly when
+                // the session changed rather than polling. This is what starts
+                // the account hydration after /auth/me resolves.
+                if (window.ChatBotSync && typeof window.ChatBotSync.onAuthChanged === 'function') {
+                    window.ChatBotSync.onAuthChanged();
+                }
                 // The view is rebuilt after auth resolves so the history shown
                 // matches the active owner (guest or account) -- but only while
                 // the composer is still idle. Awaiting /auth/me is a network
@@ -1138,6 +1138,9 @@
                 appliedOwner = ownerKey();
                 renderFooter();
                 notifyAccountPanel();
+                if (window.ChatBotSync && typeof window.ChatBotSync.onAuthChanged === 'function') {
+                    window.ChatBotSync.onAuthChanged();
+                }
                 // Signing out does switch owner, so the view is reset even if a
                 // turn is in flight: the local thread belongs to the old owner.
                 resetChatView();
@@ -2473,54 +2476,20 @@ function mmNeedsVisionModel() {
                 updateScrollFab();
             }
 
-            // ===== CLOUD SYNC (Supabase) - additive, optional =====
-            // IndexedDB stays the single source of truth for the UI. When the user
-            // is signed in, the local thread is mirrored to Supabase in the
-            // background and can be pulled back onto a fresh device. Every call is
-            // guarded, so an unconfigured / offline Supabase never breaks the app.
+            // ===== CLOUD SYNC (account storage) =====
+            // IndexedDB stays the single source of truth for the UI. When the
+            // visitor is signed in, the local sessions are mirrored to this
+            // app's own account storage (/api/conversations/sync) under the
+            // cbai_session cookie, and pulled back onto a fresh device.
             //
-            // Setup: paste your project URL + anon key below (or inject
-            // window.CHATBOT_SUPABASE_URL / window.CHATBOT_SUPABASE_ANON_KEY),
-            // then run supabase/schema.sql in the Supabase SQL editor.
-            // Supabase connection details. These used to be hardcoded placeholders
-// ("YOUR-PROJECT-REF"), which meant cloud sync silently never started on any
-// deployment: cloudConfigured() rejected the placeholder and every sync call
-// returned early. They are now read from /api/health, which already reports
-// whether Supabase is configured, so there is no second place to keep in sync
-// and no secret to bake into the HTML.
-let SUPA_URL = '';
-let SUPA_KEY = '';
-let SUPA_SDK_LOADED = false;
-const CLOUD_SUPABASE_SDK = '/vendor/supabase/2.117.3/supabase.min.js';
+            // This used to talk to Supabase directly and showed "Cloud not
+            // configured yet." whenever no Supabase project was wired up —
+            // which was every deployment of this build, so the feature was
+            // advertised and never worked. The account backend it needed is the
+            // one this app already runs, and it is now the only transport.
+            const CLOUD_SESSION_LS_KEY = 'chatbotai_cloud_session_id';
 
-            // Loads a script once and resolves when it is ready. Needed for the
-            // Supabase browser SDK, which is fetched on demand rather than
-            // blocking first paint for a feature most visitors never use.
-            function loadScript(src) {
-                return new Promise(function (resolve, reject) {
-                    const existing = document.querySelector('script[data-src="' + src + '"]');
-                    if (existing) {
-                        if (existing.dataset.loaded === 'true') { resolve(); return; }
-                        existing.addEventListener('load', function () { resolve(); });
-                        existing.addEventListener('error', function () { reject(new Error('load failed')); });
-                        return;
-                    }
-                    const el = document.createElement('script');
-                    el.src = src;
-                    el.async = true;
-                    el.crossOrigin = 'anonymous';
-                    el.dataset.src = src;
-                    el.addEventListener('load', function () { el.dataset.loaded = 'true'; resolve(); });
-                    el.addEventListener('error', function () { reject(new Error('load failed')); });
-                    document.head.appendChild(el);
-                });
-            }
-
-const CLOUD_SESSION_LS_KEY = 'chatbotai_cloud_session_id';
-
-            let supaClient = null;
-            let supaUser = null;
-            let supaReady = false;
+            let cloudReady = false;
             let syncTimer = null;
 
             function newUuid() {
@@ -2536,43 +2505,15 @@ const CLOUD_SESSION_LS_KEY = 'chatbotai_cloud_session_id';
                 });
             }
 
+            /** True when this page is served by the account backend. */
             function cloudConfigured() {
-                return typeof SUPA_URL === 'string'
-                    && SUPA_URL.indexOf('http') === 0
-                    && SUPA_URL.indexOf('YOUR-PROJECT') === -1
-                    && typeof SUPA_KEY === 'string'
-                    && SUPA_KEY.length > 20
-                    && SUPA_KEY.indexOf('YOUR-PUBLIC') === -1;
+                return !!(window.ChatBotAuth && typeof window.ChatBotAuth.getUser === 'function');
             }
 
-            function initSupabase() {
-                if (supaClient) return supaClient;
-                if (!cloudConfigured()) return null;
-                // The SDK is loaded from a CDN on demand. Without this the
-                // client was always null, so signing in did nothing.
-                if (!window.supabase && !SUPA_SDK_LOADED) {
-                    SUPA_SDK_LOADED = true;
-                    loadScript(CLOUD_SUPABASE_SDK).then(function () {
-                        initCloudSync();
-                    }).catch(function () {
-                        setCloudStatus('Cloud unavailable');
-                    });
-                    return null;
-                }
-                const lib = window.supabase;
-                if (!lib || typeof lib.createClient !== 'function') return null;
-                try {
-                    supaClient = lib.createClient(SUPA_URL, SUPA_KEY, {
-                        auth: {
-                            persistSession: true,
-                            autoRefreshToken: true,
-                            detectSessionInUrl: true
-                        }
-                    });
-                } catch (e) {
-                    supaClient = null;
-                }
-                return supaClient;
+            /** The signed-in account, re-read from the one auth source of truth. */
+            function cloudUser() {
+                if (typeof currentUser !== 'undefined' && currentUser) return currentUser;
+                return (window.ChatBotAuth && window.ChatBotAuth.getUser) ? window.ChatBotAuth.getUser() : null;
             }
 
             function peekCloudSessionId() {
@@ -2613,8 +2554,8 @@ const CLOUD_SESSION_LS_KEY = 'chatbotai_cloud_session_id';
                         const record = {
                             id: m.id || newUuid(),
                             role: (m.role === 'user') ? 'user' : 'assistant',
-                            content: m.text || '',
-                            rawContent: (typeof m.raw === 'string') ? m.raw : null,
+                            text: m.text || '',
+                            raw: (typeof m.raw === 'string') ? m.raw : null,
                             createdAt: m.createdAt || new Date(base + i).toISOString()
                         };
                         // Generated images travel as a data URL alongside the
@@ -2627,41 +2568,62 @@ const CLOUD_SESSION_LS_KEY = 'chatbotai_cloud_session_id';
                 };
             }
 
-            // Pushes a local thread to Supabase. Idempotent (upsert by UUID), so it
-            // is safe to call repeatedly. Never throws into the caller.
-            async function syncToCloud(sessionData) {
-                const client = initSupabase();
-                if (!client || !supaUser || !sessionData) return false;
-                const messages = sessionData.messages || [];
-                if (!messages.length) return false;
-                try {
-                    const sessionRes = await client.from('chat_sessions').upsert({
-                        id: sessionData.id,
-                        user_id: supaUser.id,
-                        title: sessionData.title || 'Untitled',
-                        updated_at: new Date().toISOString()
-                    }, { onConflict: 'id' });
-                    if (sessionRes && sessionRes.error) throw sessionRes.error;
-
-                    const rows = messages.map(function(m) {
-                        // Message records carry `text`; the cloud column is
-                        // `content`. Reading `m.content` silently wrote
-                        // undefined and shipped every message as empty.
-                        const body = typeof m.text === 'string' ? m.text
-                            : (typeof m.content === 'string' ? m.content : '');
+            /**
+             * Converts a local session record into the sync payload.
+             *
+             * The message body is read from `text` (what the UI stores) and
+             * falls back to `content` (what a restored record keeps), so a
+             * transcript is never uploaded as a run of empty strings. Every
+             * message is stamped with a timestamp because the database column is
+             * NOT NULL.
+             */
+            function toSyncPayload(session) {
+                if (!session || !Array.isArray(session.messages)) return null;
+                const now = new Date().toISOString();
+                const messages = session.messages
+                    .filter(function(m) { return m && (m.role === 'user' || m.role === 'assistant' || m.role === 'system'); })
+                    .map(function(m) {
                         return {
-                            id: m.id,
-                            session_id: sessionData.id,
+                            id: m.id || newUuid(),
                             role: m.role,
-                            content: body,
-                            raw_content: typeof m.raw === 'string' ? m.raw : m.rawContent,
-                            created_at: m.createdAt || new Date().toISOString()
+                            text: typeof m.text === 'string' ? m.text
+                                : (typeof m.content === 'string' ? m.content : ''),
+                            createdAt: m.createdAt || m.created_at || now
                         };
                     });
-                    const msgRes = await client.from('chat_messages').upsert(rows, { onConflict: 'id' });
-                    if (msgRes && msgRes.error) throw msgRes.error;
+                if (!messages.length) return null;
+                return {
+                    id: session.id,
+                    title: session.title || deriveTitle(messages),
+                    model: session.model || null,
+                    createdAt: session.createdAt || session.created_at || now,
+                    updatedAt: session.updatedAt || session.updated_at || now,
+                    messages: messages
+                };
+            }
 
-                    setCloudStatus('Synced Â· ' + messages.length + ' message' + (messages.length === 1 ? '' : 's'));
+            /** One POST to the bulk sync endpoint. Throws on a non-2xx. */
+            async function postSync(conversations) {
+                const res = await fetch(API_BASE + '/conversations/sync', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ conversations: conversations })
+                });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                return res.json();
+            }
+
+            // Pushes one conversation. Idempotent (upsert by id), so it is safe
+            // to call repeatedly. Never throws into the caller.
+            async function syncToCloud(sessionData) {
+                if (!cloudUser() || !sessionData) return false;
+                const payload = toSyncPayload(sessionData);
+                if (!payload) return false;
+                try {
+                    await postSync([payload]);
+                    setCloudStatus('Synced ' + payload.messages.length + ' message'
+                        + (payload.messages.length === 1 ? '' : 's'));
                     return true;
                 } catch (e) {
                     setCloudStatus('Sync failed - will retry');
@@ -2670,38 +2632,51 @@ const CLOUD_SESSION_LS_KEY = 'chatbotai_cloud_session_id';
             }
 
             // Pushes every locally stored conversation, not just the open one.
-            // The previous version synced `chatHistory`, which is only the
-            // active thread, so any conversation the user had switched away
-            // from was never uploaded. Clearing the browser cache then lost
-            // them permanently even though the account was signed in.
+            // Clearing the browser cache after signing in therefore cannot lose
+            // chats the user switched away from.
             async function syncAllSessionsToCloud() {
-                if (!supaUser) return false;
+                if (!cloudUser()) return false;
 
                 const list = (typeof sessions !== 'undefined' && Array.isArray(sessions) && sessions.length)
                     ? sessions.slice()
                     : [{ id: null, messages: (typeof chatHistory !== 'undefined' ? chatHistory.slice() : []) }];
 
-                let ok = false;
-                let pushed = 0;
+                const payload = [];
                 for (let i = 0; i < list.length; i++) {
                     const s = list[i];
                     // Owner scoping: never upload the guest's conversations into
                     // the account, and never upload another account's.
                     if (s && s.owner && s.owner !== activeOwner()) continue;
                     const data = s && s.id ? s : buildSessionData((s && s.messages) || []);
-                    if (!(data && data.messages && data.messages.length)) continue;
-                    if (await syncToCloud(data)) { ok = true; pushed++; }
+                    const entry = toSyncPayload(data);
+                    if (!entry) continue;
+                    payload.push(entry);
                 }
 
-                if (ok) {
+                if (!payload.length) {
+                    setCloudStatus('Nothing new to sync');
+                    return false;
+                }
+
+                try {
+                    // Chunked so a large history stays inside the request body
+                    // ceiling instead of failing as one oversized upload.
+                    let pushed = 0;
+                    for (let i = 0; i < payload.length; i += 25) {
+                        await postSync(payload.slice(i, i + 25));
+                        pushed += Math.min(25, payload.length - i);
+                    }
                     try { localStorage.setItem(CLOUD_SESSION_LS_KEY, String(Date.now())); } catch (e) {}
                     setCloudStatus('Synced ' + pushed + ' chat' + (pushed === 1 ? '' : 's'));
+                    return true;
+                } catch (e) {
+                    setCloudStatus('Sync failed - will retry');
+                    return false;
                 }
-                return ok;
             }
 
             function scheduleSync() {
-                if (!supaUser) return;
+                if (!cloudUser()) return;
                 if (syncTimer) clearTimeout(syncTimer);
                 syncTimer = setTimeout(function() {
                     syncTimer = null;
@@ -2709,23 +2684,18 @@ const CLOUD_SESSION_LS_KEY = 'chatbotai_cloud_session_id';
                 }, 1200);
             }
 
-
-            // Pulls the most recent session for the signed-in user and mirrors it
-            // into IndexedDB (same key/shape the UI already reads).
-async function fetchFromCloud() {
-                const client = initSupabase();
-                if (!client || !supaUser) return false;
+            // Pulls every conversation for the signed-in account and mirrors it
+            // into IndexedDB (same keys/shapes the UI already reads).
+            async function fetchFromCloud() {
+                if (!cloudUser()) return false;
                 try {
-                    // Every conversation, not just the newest: the previous
-                    // limit(1) meant a signed-in user on a new device could
-                    // only ever restore a single thread and the rest looked
-                    // permanently lost.
-                    const sRes = await client.from('chat_sessions')
-                        .select('*')
-                        .order('updated_at', { ascending: false });
-                    if (sRes && sRes.error) throw sRes.error;
-
-                    const all = (sRes && sRes.data) || [];
+                    const res = await fetch(API_BASE + '/conversations/sync', {
+                        credentials: 'same-origin',
+                        headers: { Accept: 'application/json' }
+                    });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    const data = await res.json();
+                    const all = (data && Array.isArray(data.conversations)) ? data.conversations : [];
                     if (!all.length) { setCloudStatus('No cloud chats yet'); return false; }
 
                     let restored = 0;
@@ -2735,13 +2705,7 @@ async function fetchFromCloud() {
                         const s = all[i];
                         if (!s || !s.id) continue;
 
-                        const mRes = await client.from('chat_messages')
-                            .select('*')
-                            .eq('session_id', s.id)
-                            .order('created_at', { ascending: true });
-                        if (mRes && mRes.error) throw mRes.error;
-
-                        const rows = (mRes && mRes.data) || [];
+                        const rows = Array.isArray(s.messages) ? s.messages : [];
                         if (!rows.length) continue;
 
                         const messages = rows.map(function(r) {
@@ -2749,8 +2713,7 @@ async function fetchFromCloud() {
                                 id: r.id,
                                 role: r.role === 'user' ? 'user' : 'assistant',
                                 text: r.content || '',
-                                raw: r.raw_content || undefined,
-                                createdAt: r.created_at
+                                createdAt: r.created_at || r.createdAt
                             };
                         });
 
@@ -2785,10 +2748,9 @@ async function fetchFromCloud() {
 
                     if (typeof refreshConversations === 'function') await refreshConversations();
 
-                    try { localStorage.setItem(CLOUD_SESSION_LS_KEY, all[0].id); } catch (e) {}
                     setCloudStatus('Restored ' + added + ' chat' + (added === 1 ? '' : 's')
                         + ' from the cloud');
-return restored > 0;
+                    return restored > 0;
                 } catch (e) {
                     setCloudStatus('Cloud restore failed');
                     return false;
@@ -2804,49 +2766,46 @@ return restored > 0;
                 const login = document.getElementById('btnGoogleLogin');
                 const now = document.getElementById('btnCloudSyncNow');
                 const logout = document.getElementById('btnGoogleLogout');
-                const signedIn = !!supaUser;
-                if (login) login.hidden = signedIn;
-                if (now) now.hidden = !signedIn;
-                if (logout) logout.hidden = !signedIn;
-                if (signedIn) {
-                    setCloudStatus('Signed in as ' + (supaUser.email || supaUser.id));
+                const user = cloudUser();
+                if (login) login.hidden = !!user;
+                if (now) now.hidden = !user;
+                if (logout) logout.hidden = !user;
+                if (user) {
+                    setCloudStatus('Signed in as ' + (user.email || user.id) + ' - chats sync to your account.');
                 } else {
                     setCloudStatus('Not connected - chats stay on this device.');
                 }
             }
 
             function loginWithGoogle() {
-                const client = initSupabase();
-                if (!client) { setCloudStatus('Cloud not configured yet.'); return; }
-                try {
-                    const redirectTo = window.location.origin + window.location.pathname;
-                    client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirectTo } });
-                } catch (e) {}
+                // One sign-in page for both buttons: it already offers Google,
+                // email sign-in and sign-up, and returns here afterwards.
+                window.location.assign('./components/auth/signup.html');
             }
 
-            function logoutCloud() {
-                const client = initSupabase();
-                if (!client) return;
-                try { client.auth.signOut(); } catch (e) {}
+            async function logoutCloud() {
+                // Signing out is a local action: the account's cloud history is
+                // never deleted, so signing back in restores it.
+                if (window.ChatBotAuth && typeof window.ChatBotAuth.signOut === 'function') {
+                    await window.ChatBotAuth.signOut(false);
+                }
+                updateCloudUI();
             }
 
             async function handleSignedIn() {
-                // Always pull. The previous guard only fetched when the local
-                // store was empty, so signing in on a device that already held
-                // one guest chat never merged the account's history in - the
-                // sidebar kept showing only local threads and the cloud chats
-                // stayed invisible until every local chat was deleted.
+                // Always pull first. The account may hold chats this device has
+                // never seen, and the merge runs before any push so a local
+                // thread can never overwrite a newer cloud copy.
                 await fetchFromCloud();
-
-                // Push whatever exists locally but was never uploaded, so a
+                // Then push whatever exists locally but was never uploaded, so a
                 // first sign-in on a new account does not lose this device's
-                // history. Idempotent, and safe to run on every sign-in.
-                if (!peekCloudSessionId()) scheduleSync();
+                // history. Idempotent, and safe on every sign-in.
+                await syncAllSessionsToCloud();
             }
 
             function initCloudSync() {
-                if (supaReady) return;
-                supaReady = true;
+                if (cloudReady) return;
+                cloudReady = true;
 
                 const login = document.getElementById('btnGoogleLogin');
                 const now = document.getElementById('btnCloudSyncNow');
@@ -2860,37 +2819,8 @@ return restored > 0;
                     if (!ok) await fetchFromCloud();
                 });
 
-                const client = initSupabase();
                 updateCloudUI();
-                if (!client) return;
-
-                client.auth.getSession().then(function(res) {
-                    const session = res && res.data ? res.data.session : null;
-                    supaUser = session && session.user ? session.user : null;
-                    updateCloudUI();
-                    if (supaUser) handleSignedIn();
-                }).catch(function() {});
-
-                client.auth.onAuthStateChange(function(event, session) {
-                    supaUser = session && session.user ? session.user : null;
-                    updateCloudUI();
-                    // Deferred: awaiting inside this callback can deadlock the auth lock.
-                    setTimeout(function() {
-                        if (event === 'SIGNED_IN') handleSignedIn();
-                        // Signing out must empty the view: the sidebar is a
-                        // projection of the session store, and those records
-                        // belong to the account that just left. Nothing is
-                        // deleted here, so signing back in restores them.
-                        else if (event === 'SIGNED_OUT') {
-                            supaClient = null;
-                            supaReady = false;
-                            resetChatView();
-                            sessions = [];
-                            if (typeof conversations !== 'undefined') conversations = [];
-                            refreshConversations();
-                        }
-                    }, 0);
-                });
+                if (cloudUser()) handleSignedIn();
             }
 
             // Public bridge (also used by the test harness).
@@ -2901,7 +2831,11 @@ return restored > 0;
                 fetchFromCloud: fetchFromCloud,
                 buildSessionData: buildSessionData,
                 onNewChat: resetCloudSession,
-                isSignedIn: function() { return !!supaUser; },
+                onAuthChanged: function() {
+                    updateCloudUI();
+                    if (cloudUser()) handleSignedIn();
+                },
+                isSignedIn: function() { return !!cloudUser(); },
                 configured: cloudConfigured
             };
 

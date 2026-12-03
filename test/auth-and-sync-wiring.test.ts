@@ -38,12 +38,51 @@ describe('cloud sync can actually start', () => {
     lacks(html, /YOUR-PROJECT-REF/, 'index.html');
   });
 
-  it('reads the project URL and anon key from /api/health', () => {
-    has(scriptJs, /info\.supabase\.url/, 'serverCapabilitiesOnce');
-    has(scriptJs, /info\.supabase\.anonKey/, 'serverCapabilitiesOnce');
-    has(healthApi, /supabase: getPublicSupabaseConfig\(\)/, 'api/health');
+  it('no longer depends on a third-party sync SDK', () => {
+    // The Supabase client was preloaded for a sync path that never ran. The
+    // account backend is this app's own API, so the SDK is gone.
+    lacks(scriptJs, /createClient|SUPA_URL|SUPA_KEY|chat_sessions/, 'js/script.js');
+    lacks(html, /vendor\/supabase/, 'index.html');
   });
 
+  it('uploads and restores through the account API', () => {
+    has(scriptJs, /API_BASE \+ '\/conversations\/sync'/, 'js/script.js');
+    has(scriptJs, /method: 'POST'/, 'postSync');
+    has(scriptJs, /credentials: 'same-origin'/, 'sync transport');
+  });
+
+  it('shows a real state instead of "Cloud not configured yet."', () => {
+    // That string was the reported symptom: a feature advertised in Settings
+    // that could never turn on.
+    lacks(scriptJs, /Cloud not configured yet/, 'js/script.js');
+    has(scriptJs, /chats sync to your account/, 'updateCloudUI');
+    has(scriptJs, /Not connected - chats stay on this device/, 'updateCloudUI');
+  });
+
+  it('reads the signed-in user from the one auth source', () => {
+    const user = block(scriptJs, 'function cloudUser', 'function peekCloudSessionId');
+    has(user, /currentUser/, 'cloudUser');
+    has(user, /ChatBotAuth\.getUser/, 'cloudUser');
+  });
+
+  it('hydrates the moment auth resolves, not on a poll', () => {
+    // refreshAuth() is what learns whether the session cookie is valid; without
+    // this call the cloud pull only ran on a later manual Sync.
+    const refresh = block(scriptJs, 'async function refreshAuth', 'async function doSignOut');
+    has(refresh, /ChatBotSync\.onAuthChanged/, 'refreshAuth');
+    const listener = block(scriptJs, 'window.ChatBotSync = {', 'initCloudSync();');
+    has(listener, /onAuthChanged:/, 'ChatBotSync bridge');
+  });
+
+  it('binds every Cloud Sync control', () => {
+    const init = block(scriptJs, 'function initCloudSync', 'window.ChatBotSync = {');
+    for (const id of ['btnGoogleLogin', 'btnCloudSyncNow', 'btnGoogleLogout']) {
+      has(init, new RegExp(`getElementById\\('${id}'\\)`), `initCloudSync -> ${id}`);
+    }
+  });
+});
+
+describe('the account backend keeps publishing only a public key', () => {
   it('exposes only the publishable key, never the service role', () => {
     // getPublicSupabaseConfig() reads only the public variable names and
     // rejects a service-role JWT/sb_secret_ key even when it was pasted into
@@ -52,47 +91,25 @@ describe('cloud sync can actually start', () => {
     lacks(healthApi, /SERVICE_ROLE_KEY/, 'health payload');
     has(healthApi, /getPublicSupabaseConfig/, 'api/health');
   });
-
-  it('loads the vendored Supabase browser SDK, with a fallback if the tag fails', () => {
-    // Regression: initSupabase() returned null whenever window.supabase was
-    // undefined and nothing loaded it, so signing in silently failed.
-    has(html, /src="\/?vendor\/supabase\/2\.117\.3\/supabase\.min\.js"/, 'index.html preloads the SDK');
-    has(scriptJs, /CLOUD_SUPABASE_SDK = '\/vendor\/supabase\/2\.117\.3\/supabase\.min\.js'/, 'js/script.js');
-    has(scriptJs, /loadScript\(CLOUD_SUPABASE_SDK\)/, 'initSupabase');
-    has(scriptJs, /function loadScript\(src\)/, 'js/script.js');
-  });
-
-  it('still refuses to run without a real configuration', () => {
-    const cfg = block(scriptJs, 'function cloudConfigured', 'function initSupabase');
-    has(cfg, /SUPA_URL\.indexOf\('http'\) === 0/, 'cloudConfigured');
-    has(cfg, /SUPA_KEY\.length > 20/, 'cloudConfigured');
-  });
 });
 
 describe('logout empties the view but keeps the account history', () => {
-  it('handles SIGNED_OUT, which was previously ignored', () => {
-    // Regression: only SIGNED_IN was handled, so after logging out the
-    // account's conversations stayed in the sidebar.
-    const listener = block(scriptJs, 'client.auth.onAuthStateChange', 'function initCloudSync');
-    has(listener, /event === 'SIGNED_OUT'/, 'auth listener');
-    has(listener, /resetChatView\(\)/, 'auth listener');
-    has(listener, /refreshConversations\(\)/, 'auth listener');
+  it('tells sync the session ended', () => {
+    const out = block(scriptJs, 'async function doSignOut', 'async function deleteAccount');
+    has(out, /ChatBotSync\.onAuthChanged/, 'doSignOut');
+    has(out, /resetChatView\(\)/, 'doSignOut');
+    has(out, /refreshConversations\(\)/, 'doSignOut');
   });
 
-  it('clears the in-memory session list on sign-out', () => {
-    const listener = block(scriptJs, 'client.auth.onAuthStateChange', 'function initCloudSync');
-    has(listener, /sessions = \[\]/, 'auth listener');
-  });
-
-  it('never deletes anything from Supabase on sign-out', () => {
-    const out = block(scriptJs, 'function logoutCloud', 'async function handleSignedIn');
-    lacks(out, /\.delete\(\)|\.remove\(\)|from\('chat_/, 'logoutCloud');
-    has(out, /client\.auth\.signOut\(\)/, 'logoutCloud');
-  });
-
-  it('does not destroy locally stored conversations when resetting the view', () => {
+  it('clears the in-memory session list without deleting local records', () => {
     const reset = block(scriptJs, 'function resetChatView', 'function renderHistory');
     lacks(reset, /idbDelete|deleteSession|\.clear\(\)/, 'resetChatView');
+  });
+
+  it('never deletes anything from the account on sign-out', () => {
+    const out = block(scriptJs, 'async function logoutCloud', 'async function handleSignedIn');
+    lacks(out, /\.delete\(\)|\.remove\(\)|from\('chat_/, 'logoutCloud');
+    has(out, /ChatBotAuth\.signOut/, 'logoutCloud');
   });
 });
 

@@ -179,7 +179,7 @@ describe('secret hygiene', () => {
   });
 
   it('never returns a stack trace or raw error from the server', () => {
-    for (const file of ['api/chat.ts', 'api/image.ts', 'api/title.ts', 'api/auth/index.ts']) {
+    for (const file of ['api/chat.ts', 'api/image.ts', 'api/title.ts']) {
       const source = read(file);
       lacks(source, /sendJson\(\s*res,\s*500,\s*\{[^}]*\.stack/s, file);
       // A 500 must carry a fixed string, not an interpolated exception.

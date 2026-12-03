@@ -9,7 +9,9 @@ const read = (rel: string): string => fs.readFileSync(path.join(root, rel), 'utf
 const scriptJs = read('js/script.js');
 const authForm = read('components/auth/js/script.js');
 const indexHtml = read('index.html');
-const authApi = read('api/auth/index.ts');
+// Auth has one implementation now: the Express router the Vercel catch-all
+// also runs. The old api/auth/index.ts (Supabase) no longer exists.
+const authApi = read('src/routes/auth.ts');
 
 /**
  * Windows-1252 mojibake: UTF-8 bytes were decoded once as cp1252 and written
@@ -124,25 +126,27 @@ describe('settings usage statistics', () => {
 });
 
 describe('auth rate limiting', () => {
-  it('distinguishes throttling from bad credentials', () => {
-    has(authApi, /function isRateLimited\(error: unknown\)/, 'api/auth');
-    has(authApi, /err\.status === 429/, 'isRateLimited');
-    has(authApi, /over_email_send_rate_limit/, 'isRateLimited');
+  it('throttles a credential attempt by IP and email', () => {
+    has(authApi, /const attemptLimiter = rateLimit\(/, 'src/routes/auth.ts');
+    has(authApi, /key: \(req\) =>/, 'attemptLimiter');
+    // Scoped by email as well as address, so one attacker cannot lock out an
+    // entire office that shares a NAT.
+    has(authApi, /normalizeEmail/, 'attemptLimiter');
+    has(authApi, /authRouter\.post\('\/login', attemptLimiter/, 'login route');
+    has(authApi, /authRouter\.post\('\/signup', attemptLimiter/, 'signup route');
   });
 
   it('never reports a throttled attempt as invalid credentials', () => {
-    has(authApi, /result\.rateLimited[\s\S]{0,200}fail\(res, 429, 'rate_limited'/, 'login route');
-    // The login branch must gate on rateLimited before the 401.
-    const loginBlock = authApi.slice(authApi.indexOf('const result = await signInWithSupabase'));
-    assert.ok(
-      loginBlock.indexOf('rate_limited') < loginBlock.indexOf('invalid_credentials'),
-      'rate_limited check must precede invalid_credentials',
-    );
+    // The limiter answers 429 with its own code before the handler runs, so a
+    // correct password is never described as wrong.
+    has(authApi, /code: 'rate_limited'/, 'auth router');
+    has(read('src/middleware/rate-limit.ts'), /retryAfter/, 'rate-limit middleware');
   });
 
   it('uses one message for throttling, distinct from the credential message', () => {
-    has(authApi, /const RATE_LIMIT_MESSAGE/, 'api/auth');
-    lacks(authApi, /Incorrect email or password\.[\s\S]{0,40}rate limit/i, 'api/auth');
+    const limiter = read('src/middleware/rate-limit.ts');
+    has(limiter, /Too many/, 'rate-limit middleware');
+    lacks(authApi, /Incorrect email or password\.[\s\S]{0,40}rate limit/i, 'src/routes/auth.ts');
   });
 
   it('shows a friendly rate-limit alert in the form', () => {

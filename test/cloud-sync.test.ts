@@ -4,8 +4,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 
 const root = process.cwd();
-const read = (rel: string): string => fs.readFileSync(path.join(root, rel), 'utf8');
-const scriptJs = read('js/script.js');
+const scriptJs = fs.readFileSync(path.join(root, 'js/script.js'), 'utf8');
 
 function has(source: string, pattern: RegExp, label: string): void {
   assert.ok(pattern.test(source), `${label} does not match ${pattern}`);
@@ -23,23 +22,27 @@ function block(name: string, endName: string): string {
 }
 
 describe('cloud sync writes real message content', () => {
-  const push = block('async function syncToCloud', 'function scheduleSync');
+  const payload = block('function toSyncPayload', 'async function postSync');
+  const push = block('async function syncToCloud', 'async function syncAllSessionsToCloud');
 
   it('maps the field the message object actually uses', () => {
     // Regression: it read m.content, but stored messages carry `text`. Every
-    // synced message was written with content undefined and arrived empty.
-    has(push, /typeof m\.text === 'string' \? m\.text/, 'syncToCloud body');
-    has(push, /content: body/, 'syncToCloud body');
-    lacks(push, /content: m\.content,/, 'syncToCloud body');
+    // synced message was written empty and arrived empty on the other device.
+    has(payload, /typeof m\.text === 'string' \? m\.text/, 'toSyncPayload');
+    has(payload, /typeof m\.content === 'string' \? m\.content : ''/, 'toSyncPayload');
+    lacks(payload, /content: m\.content,/, 'toSyncPayload');
   });
 
   it('always supplies a created_at', () => {
-    // A null created_at violates the column's NOT NULL and fails the upsert.
-    has(push, /created_at: m\.createdAt \|\| new Date\(\)\.toISOString\(\)/, 'syncToCloud body');
+    // A null created_at violates the column's NOT NULL.
+    has(payload, /createdAt: m\.createdAt \|\| m\.created_at \|\| now/, 'toSyncPayload');
+    has(payload, /updatedAt: session\.updatedAt \|\| session\.updated_at \|\| now/, 'toSyncPayload');
   });
 
-  it('still writes raw content when present', () => {
-    has(push, /raw_content:/, 'syncToCloud body');
+  it('uploads through the account endpoint rather than a third-party SDK', () => {
+    const transport = block('async function postSync', 'async function syncToCloud');
+    has(transport, /API_BASE \+ '\/conversations\/sync'/, 'postSync');
+    lacks(push, /\.from\('chat_sessions'\)|createClient|SUPA_/, 'syncToCloud');
   });
 });
 
@@ -49,14 +52,14 @@ describe('cloud sync restores every conversation', () => {
   it('does not limit the restore to a single chat', () => {
     // Regression: limit(1) meant a new device could only ever restore one
     // thread, so the rest of the account looked permanently lost.
-    lacks(pull, /\.limit\(1\)/, 'fetchFromCloud');
-    has(pull, /const all = \(sRes && sRes\.data\) \|\| \[\]/, 'fetchFromCloud');
+    lacks(pull, /limit\(1\)/, 'fetchFromCloud');
+    has(pull, /const all = \(data && Array\.isArray\(data\.conversations\)\)/, 'fetchFromCloud');
+    has(pull, /for \(let i = 0; i < all\.length; i\+\+\)/, 'fetchFromCloud');
   });
 
   it('writes through the real session store, not the legacy single thread', () => {
     has(pull, /await saveSession\(session\)/, 'fetchFromCloud');
     has(pull, /await refreshConversations\(\)/, 'fetchFromCloud');
-    // These are the pre-multi-session API and never reached the sidebar.
     lacks(pull, /renderCloudHistory\(/, 'fetchFromCloud');
     lacks(pull, /await saveHistory\(chatHistory\)/, 'fetchFromCloud');
   });
@@ -77,13 +80,15 @@ describe('sign-in always hydrates', () => {
   it('pulls even when local chats already exist', () => {
     // Regression: the pull was gated on an empty local store, so signing in on
     // a device that already had a guest chat never merged the account history.
-    has(onSignIn, /await fetchFromCloud\(\)/, 'handleSignedIn');
+    const pullAt = onSignIn.indexOf('await fetchFromCloud()');
+    const pushAt = onSignIn.indexOf('syncAllSessionsToCloud');
+    assert.ok(pullAt >= 0, 'handleSignedIn must pull');
+    assert.ok(pushAt > pullAt, 'the pull must happen before any push');
     lacks(onSignIn, /if \(!local\.length\)/, 'handleSignedIn');
-    lacks(onSignIn, /await loadHistory\(\)/, 'handleSignedIn');
   });
 
   it('still pushes local history that was never uploaded', () => {
-    has(onSignIn, /scheduleSync\(\)/, 'handleSignedIn');
+    has(onSignIn, /await syncAllSessionsToCloud\(\)/, 'handleSignedIn');
   });
 });
 
@@ -94,52 +99,50 @@ describe('no literal escape sequences in user-facing text', () => {
     assert.deepEqual(literals, [], `literal escapes remain: ${literals.join(', ')}`);
   });
 
-it('does not use U+2B26 as an ellipsis', () => {
-  // It is an obscure symbol that renders blank or as a box. Decorative
-  // punctuation is flattened to ASCII so a future mis-decode cannot return.
-  lacks(scriptJs, /\u2B26/, 'js/script.js');
-  has(scriptJs, /slice\(0, 60\) \+ '\.\.\.'/, 'title truncation');
-});
+  it('does not use U+2B26 as an ellipsis', () => {
+    // It is an obscure symbol that renders blank or as a box. Decorative
+    // punctuation is flattened to ASCII so a future mis-decode cannot return.
+    lacks(scriptJs, /\u2B26/, 'js/script.js');
+    has(scriptJs, /slice\(0, 60\) \+ '\.\.\.'/, 'title truncation');
+  });
 
-it('has no mojibake anywhere in the app script', () => {
-  // A broad /[\u00C2-\u00E3]/ range also matches legitimate Latin-1 letters
-  // such as n-tilde and c-cedilla, so the check decodes instead: a run only
-  // counts as mojibake if re-encoding it yields valid UTF-8.
-  const CP = { 0x20ac: 0x80, 0x201a: 0x82, 0x201e: 0x84, 0x2026: 0x85, 0x2020: 0x86,
-    0x2018: 0x91, 0x2019: 0x92, 0x201c: 0x93, 0x201d: 0x94, 0x2022: 0x95, 0x2013: 0x96,
-    0x2014: 0x97, 0x2122: 0x99, 0x153: 0x9c, 0x161: 0x9a, 0x17e: 0x9e };
-  const toByte: Record<number, number> = {};
-  for (const [u, b] of Object.entries(CP)) toByte[Number(u)] = Number(b);
+  it('has no mojibake anywhere in the app script', () => {
+    // A broad /[\u00C2-\u00E3]/ range also matches legitimate Latin-1 letters
+    // such as n-tilde and c-cedilla, so the check decodes instead: a run only
+    // counts as mojibake if re-encoding it yields valid UTF-8.
+    const CP = { 0x20ac: 0x80, 0x201a: 0x82, 0x201e: 0x84, 0x2026: 0x85, 0x2020: 0x86,
+      0x2018: 0x91, 0x2019: 0x92, 0x201c: 0x93, 0x201d: 0x94, 0x2022: 0x95, 0x2013: 0x96,
+      0x2014: 0x97, 0x2122: 0x99, 0x153: 0x9c, 0x161: 0x9a, 0x17e: 0x9e };
+    const toByte: Record<number, number> = {};
+    for (const [u, b] of Object.entries(CP)) toByte[Number(u)] = Number(b);
 
-  const hits: string[] = [];
-  for (let i = 0; i < scriptJs.length - 2; i++) {
-    const lead = scriptJs.charCodeAt(i);
-    if (lead < 0xc2 || lead > 0xe3) continue;
-    const second = toByte[scriptJs.charCodeAt(i + 1)];
-    const third = toByte[scriptJs.charCodeAt(i + 2)];
-    if (second === undefined || third === undefined) continue;
-    const decoded = Buffer.from([lead, second, third]).toString('utf8');
-    if (!decoded.includes('\ufffd')) hits.push(scriptJs.substr(i, 3));
-  }
-  assert.deepEqual(hits, [], `js/script.js has mis-decoded UTF-8: ${JSON.stringify(hits.slice(0, 4))}`);
-});
+    const hits: string[] = [];
+    for (let i = 0; i < scriptJs.length - 2; i++) {
+      const lead = scriptJs.charCodeAt(i);
+      if (lead < 0xc2 || lead > 0xe3) continue;
+      const second = toByte[scriptJs.charCodeAt(i + 1)];
+      const third = toByte[scriptJs.charCodeAt(i + 2)];
+      if (second === undefined || third === undefined) continue;
+      const decoded = Buffer.from([lead, second, third]).toString('utf8');
+      if (!decoded.includes('\ufffd')) hits.push(scriptJs.substr(i, 3));
+    }
+    assert.deepEqual(hits, [], `js/script.js has mis-decoded UTF-8: ${JSON.stringify(hits.slice(0, 4))}`);
+  });
 });
 
 describe('multi-session cloud contract', () => {
-  it('uses the same tables on both directions', () => {
-    // A push to one table and a pull from another silently empties history.
-    const push = block('async function syncToCloud', 'function scheduleSync');
+  it('uses the same endpoint in both directions', () => {
+    // A push to one shape and a pull from another silently empties history.
+    const transport = block('async function postSync', 'async function syncToCloud');
     const pull = block('async function fetchFromCloud', 'function setCloudStatus');
-    for (const table of ['chat_sessions', 'chat_messages']) {
-      has(push, new RegExp(`from\\('${table}'\\)`), `syncToCloud -> ${table}`);
-      has(pull, new RegExp(`from\\('${table}'\\)`), `fetchFromCloud -> ${table}`);
-    }
+    assert.match(transport, /conversations\/sync/);
+    assert.match(pull, /conversations\/sync/);
   });
 
-  it('keys messages by the same foreign key both ways', () => {
-    const push = block('async function syncToCloud', 'function scheduleSync');
-    const pull = block('async function fetchFromCloud', 'function setCloudStatus');
-    has(push, /session_id: sessionData\.id/, 'syncToCloud');
-    has(pull, /\.eq\('session_id', s\.id\)/, 'fetchFromCloud');
+  it('sends each conversation with its own id and messages', () => {
+    const payload = block('function toSyncPayload', 'async function postSync');
+    has(payload, /id: session\.id,/, 'toSyncPayload');
+    has(payload, /messages: messages/, 'toSyncPayload');
+    has(payload, /text: typeof m\.text === 'string' \? m\.text/, 'toSyncPayload');
   });
 });

@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from '../config.ts';
+import { registerSnapshotSource, schedulePersist } from './durable.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -293,7 +294,22 @@ function open(): DatabaseSync {
   relaxShareConversation(database);
 
   handle = database;
+  // Lets the durable mirror take a consistent copy with VACUUM INTO. The
+  // source is a getter rather than a value so closeDb()/reopen is reflected.
+  registerSnapshotSource(() => handle);
   return handle;
+}
+
+/**
+ * Marks a mutating statement as a reason to upload the snapshot.
+ *
+ * Every repository writes through `db.prepare(...).run(...)` or `db.exec(...)`,
+ * so intercepting those two entry points covers the write path without
+ * touching forty call sites. Reads are left alone: they cannot change the file.
+ */
+function afterWrite<T>(result: T): T {
+  schedulePersist();
+  return result;
 }
 
 /** The live database handle. Throws if the path cannot be opened. */
@@ -321,6 +337,28 @@ export function closeDb(): void {
 export const db: DatabaseSync = new Proxy({} as DatabaseSync, {
   get(_target, property) {
     const real = open() as unknown as Record<string | symbol, unknown>;
+
+    // A statement handles writes itself, so its `run` is wrapped rather than
+    // the prepare call: preparing a SELECT must not schedule an upload.
+    if (property === 'prepare') {
+      return (sql: string) => {
+        const statement = (
+          real['prepare'] as (query: string) => { run: (...args: unknown[]) => unknown }
+        ).call(real, sql);
+        const originalRun = statement.run.bind(statement);
+        statement.run = (...args: unknown[]) => afterWrite(originalRun(...args));
+        return statement;
+      };
+    }
+
+    if (property === 'exec') {
+      return (sql: string) => {
+        const result = (real['exec'] as (query: string) => unknown).call(real, sql);
+        schedulePersist();
+        return result;
+      };
+    }
+
     const value = real[property];
     return typeof value === 'function' ? value.bind(real) : value;
   },

@@ -1,9 +1,18 @@
-import { createApp } from './app.ts';
 import { config } from './config.ts';
-import { closeDb } from './db/index.ts';
-import { provider } from './providers/index.ts';
-import { purgeExpiredSessions, purgeExpiredUserSessions } from './db/users.ts';
-import { getTaskScheduler } from './services/tasks/scheduler.ts';
+
+// The durable mirror has to restore the file BEFORE anything imports the
+// database layer: several repositories prepare statements at module scope,
+// and preparing a statement opens the database. Hence the dynamic imports
+// below — a static `import { createApp }` would run first and create an empty
+// file that the restore then (correctly) refuses to overwrite.
+const { ensureDurableRestored } = await import('./db/durable.ts');
+await ensureDurableRestored(config.databasePath);
+
+const { createApp } = await import('./app.ts');
+const { closeDb } = await import('./db/index.ts');
+const { provider } = await import('./providers/index.ts');
+const { purgeExpiredSessions, purgeExpiredUserSessions } = await import('./db/users.ts');
+const { getTaskScheduler } = await import('./services/tasks/scheduler.ts');
 
 const purged = purgeExpiredSessions();
 const purgedUserSessions = purgeExpiredUserSessions();

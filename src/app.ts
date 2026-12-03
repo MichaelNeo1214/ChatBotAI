@@ -157,8 +157,15 @@ export function createApp() {
     // main app, whose scripts are all external files, keeps the stricter
     // policy below. Everything else is the same on both paths.
     const isAuthPage = req.path.indexOf('/components/auth/') === 0;
+    // Babel Standalone compiles the JSX in the browser and injects the result
+    // as an inline <script>, so 'unsafe-inline' and 'unsafe-eval' are required
+    // here. Firebase's Google provider additionally injects
+    // apis.google.com/js/api.js and Google's Sign-In helpers at popup time;
+    // without those hosts in script-src the popup fails with
+    // `auth/internal-error` and nothing is logged but a CSP violation.
     const scriptSrc = isAuthPage
-      ? "'self' 'unsafe-eval' 'unsafe-inline'"
+      ? "'self' 'unsafe-eval' 'unsafe-inline' https://apis.google.com " +
+        "https://www.gstatic.com https://accounts.google.com"
       : "'self'";
     // Firebase Auth is called from the browser only on the sign-in page: the
     // popup resolves through <project>.firebaseapp.com and the ID token comes
@@ -167,23 +174,34 @@ export function createApp() {
     // translation endpoint it really uses.
     const connectSrc = isAuthPage
       ? "'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com " +
-        "https://www.googleapis.com https://apis.google.com https://*.firebaseapp.com"
+        "https://www.googleapis.com https://apis.google.com " +
+        "https://firestore.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com"
       : "'self' https://ydumwqgwoqwfhnyaskfe.supabase.co " +
         "wss://ydumwqgwoqwfhnyaskfe.supabase.co https://api.mymemory.translated.net";
     const frameSrc = isAuthPage
-      ? "frame-src https://*.firebaseapp.com https://accounts.google.com; "
+      ? "frame-src https://accounts.google.com https://*.firebaseapp.com https://*.google.com; "
       : '';
+    // A Google account avatar comes from googleusercontent.com; the popup and
+    // its button assets are served from gstatic.com.
+    const imgSrc = isAuthPage
+      ? "'self' data: blob: https://*.googleusercontent.com https://lh3.googleusercontent.com"
+      : "'self' data: blob:";
 
     res.setHeader(
       'Content-Security-Policy',
       "default-src 'self'; " +
         `script-src ${scriptSrc}; ` +
+        // Explicit element policy: the Google Sign-In script is a classic
+        // <script src>, and a browser that enforces script-src-elem falls back
+        // to script-src only when this directive is absent. Being explicit
+        // keeps both policies in step.
+        (isAuthPage ? `script-src-elem ${scriptSrc}; ` : '') +
         "style-src 'self'; " +
         // KaTeX writes inline style attributes when it renders a formula.
         // style-src-attr covers only those attributes, not <style> or <link>.
         "style-src-attr 'unsafe-inline'; " +
         "font-src 'self' data:; " +
-        "img-src 'self' data: blob:; " +
+        `img-src ${imgSrc}; ` +
         `connect-src ${connectSrc}; ` +
         `worker-src 'self' blob:; ` +
         frameSrc +

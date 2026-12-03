@@ -197,9 +197,11 @@ describe('secret hygiene', () => {
       lacks(source, /sk-ant-[A-Za-z0-9_-]{20,}/, file);
       lacks(source, /ghp_[A-Za-z0-9]{20,}/, file);
     }
-    // The browser may only ever see the publishable anon key, and only as a
-    // deployment-time config hook.
-    has(read('js/script.js'), /window\.CHATBOT_SUPABASE_ANON_KEY/, 'js/script.js');
+    // The browser never receives a Supabase credential any more: cloud sync
+    // goes through this app's own session cookie, and the only publishable key
+    // is the one /api/health reports for a feature that may use it.
+    lacks(read('js/script.js'), /SUPABASE_ANON_KEY|SERVICE_ROLE_KEY/, 'js/script.js');
+    lacks(read('index.html'), /SUPABASE_ANON_KEY|SERVICE_ROLE_KEY/, 'index.html');
   });
 
   it('marks the server-only key as never-for-the-browser', () => {
@@ -211,7 +213,9 @@ describe('secret hygiene', () => {
   });
 
   it('returns no stack trace or upstream body from server errors', () => {
-    for (const file of ['api/chat.ts', 'api/image.ts', 'api/title.ts', 'api/auth/index.ts']) {
+    // api/auth/* is gone; the engine's catch-all serves auth on Vercel and its
+    // own 500 path is covered by src/app.ts's error handler.
+    for (const file of ['api/chat.ts', 'api/image.ts', 'api/title.ts', 'api/[...path].ts']) {
       const source = read(file);
       lacks(source, /sendJson\(\s*res,\s*500,\s*\{[^}]*\.stack/s, file);
       lacks(source, /'internal_error',\s*(String\(error|error\.|`\$\{)/, file);
