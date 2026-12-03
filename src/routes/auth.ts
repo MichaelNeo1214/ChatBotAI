@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Router } from 'express';
+import { isProduction } from '../config.ts';
 import { clearSessionCookie, readCookie, setSessionCookie, SESSION_COOKIE } from '../auth/cookies.ts';
 import { DUMMY_HASH, hashPassword, verifyPassword } from '../auth/password.ts';
 import {
@@ -13,6 +14,8 @@ import { rateLimit } from '../middleware/rate-limit.ts';
 import {
   claimConversations,
   confirmEmailVerification,
+  consumePasswordResetToken,
+  createPasswordResetToken,
   createSession,
   createUser,
   deleteAccount,
@@ -20,14 +23,18 @@ import {
   destroySession,
   disableTotp,
   enableTotp,
+  findOrCreateGoogleUser,
   findUserByEmail,
   findUserById,
+  isGoogleOnlyAccount,
   normalizeEmail,
   setEmailVerificationToken,
   setTotpSetup,
   toPublicUser,
   updateBackupCodes,
 } from '../db/users.ts';
+import { getPublicFirebaseConfig, verifyFirebaseIdToken } from '../services/auth/firebase.ts';
+import { mailConfigured, resetLink, sendPasswordResetEmail } from '../services/auth/mailer.ts';
 import {
   isDevTransport,
   publicOrigin,
@@ -42,6 +49,9 @@ export const authRouter = Router();
 
 /** Verification links live for 24 hours; a resend replaces the old token. */
 const VERIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
+
+/** Password reset links live for 30 minutes and can be used exactly once. */
+const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
 
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_LENGTH = 200;
@@ -117,6 +127,17 @@ authRouter.post('/login', attemptLimiter, async (req, res, next) => {
   try {
     const { email, password } = readCredentials(req.body);
     const user = findUserByEmail(email);
+
+    // A Google-created account has no password to check. Saying so is a better
+    // answer than "incorrect password": the owner needs to know which button
+    // (or which reset link) actually works for them.
+    if (user !== undefined && isGoogleOnlyAccount(user)) {
+      throw new HttpError(
+        400,
+        'This account uses Google Sign-In. Click "Continue with Google" or use "Forgot password?" to set a password.',
+        { code: 'google_account_only' },
+      );
+    }
 
     // Verify against a dummy hash when the account is missing, so response time
     // does not reveal whether the email is registered.
@@ -361,6 +382,188 @@ authRouter.post('/mfa/disable', requireAuth, attemptLimiter, async (req, res, ne
     disableTotp(userId);
     const updated = findUserById(userId);
     res.json({ enabled: false, user: updated ? toPublicUser(updated) : null });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Google Sign-In (Firebase) and emailed password reset
+// ---------------------------------------------------------------------------
+
+/** Never cached: the client SDK reads this once per page load. */
+authRouter.get('/firebase-config', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store, max-age=0');
+  res.json(getPublicFirebaseConfig());
+});
+
+const googleLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  key: (req) => `google:${req.ip ?? 'unknown'}`,
+  code: 'rate_limited',
+  message: 'Too many Google sign-in attempts. Please wait a few minutes.',
+});
+
+/**
+ * POST /api/auth/google — exchange a Firebase ID token for a session.
+ *
+ * The token is verified cryptographically (RS256 against Google's JWKS) before
+ * anything is written, so a forged token cannot create or take over an account.
+ * `email_verified` is required as well: an unverified address would let anyone
+ * claim a mailbox they do not control.
+ */
+authRouter.post('/google', googleLimiter, async (req, res, next) => {
+  try {
+    if (!getPublicFirebaseConfig().enabled) {
+      throw new HttpError(503, 'Google Sign-In is not configured on this deployment', {
+        code: 'google_unavailable',
+      });
+    }
+
+    const raw = (req.body as Record<string, unknown> | undefined)?.['idToken'];
+    if (typeof raw !== 'string' || raw.trim() === '') {
+      throw badRequest('"idToken" is required', { code: 'missing_id_token' });
+    }
+
+    const identity = await verifyFirebaseIdToken(raw.trim());
+    if (identity === null) {
+      throw new HttpError(401, 'That Google credential is not valid or has expired', {
+        code: 'invalid_google_token',
+      });
+    }
+
+    const user = findOrCreateGoogleUser({
+      googleUid: identity.uid,
+      email: identity.email,
+      ...(identity.name !== undefined ? { name: identity.name } : {}),
+      ...(identity.picture !== undefined ? { avatarUrl: identity.picture } : {}),
+    });
+
+    const claimed = claimConversations(req.anonymousId, user.id);
+    const { token } = createSession(user.id);
+    setSessionCookie(res, token);
+
+    logApplication({
+      level: 'info',
+      scope: 'auth',
+      message: 'Google sign-in completed',
+      metadata: { userId: user.id, ip: req.ip ?? null },
+    });
+
+    res.json({ user: toPublicUser(user), claimedConversations: claimed });
+  } catch (error) {
+    next(error);
+  }
+});
+
+const resetRequestLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  key: (req) => `reset:${req.ip ?? 'unknown'}:${normalizeEmail(String(req.body?.email ?? ''))}`,
+  code: 'rate_limited',
+  message: 'Too many password reset requests. Please wait a few minutes.',
+});
+
+/** Single wording for every request, so the answer cannot reveal an account. */
+const RESET_REQUEST_MESSAGE =
+  'If an account exists for that email, a password reset link has been sent.';
+
+/**
+ * POST /api/auth/password-reset/request
+ *
+ * Always 200 with the same sentence: a different status or wording for a
+ * registered address turns this endpoint into an account enumeration oracle.
+ * The link is only emailed when the account exists, of course.
+ *
+ * With no SMTP relay and outside production, `devResetUrl` is returned so the
+ * flow can be completed end to end on a local or preview deployment.
+ */
+authRouter.post('/password-reset/request', resetRequestLimiter, async (req, res, next) => {
+  try {
+    const raw = (req.body as Record<string, unknown> | undefined)?.['email'];
+    const email = typeof raw === 'string' ? raw.trim() : '';
+    const user = EMAIL_PATTERN.test(email) ? findUserByEmail(email) : undefined;
+
+    let devResetUrl: string | undefined;
+
+    if (user !== undefined) {
+      const token = randomBytes(32).toString('hex');
+      const tokenHash = createHash('sha256').update(token).digest('hex');
+      const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS).toISOString();
+      createPasswordResetToken(user.id, tokenHash, expiresAt);
+
+      const link = resetLink(token);
+      const delivery = await sendPasswordResetEmail({
+        to: user.email,
+        ...(user.name !== undefined ? { name: user.name } : {}),
+        resetUrl: link,
+        expiresMinutes: Math.round(PASSWORD_RESET_TTL_MS / 60_000),
+      });
+
+      if (!delivery.delivered && !isProduction && !mailConfigured()) devResetUrl = link;
+    }
+
+    res.json({
+      ok: true,
+      message: RESET_REQUEST_MESSAGE,
+      ...(devResetUrl !== undefined ? { devResetUrl } : {}),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * POST /api/auth/password-reset/confirm
+ *
+ * Consumes the single-use token, replaces the password, revokes every existing
+ * session for the account and signs this browser in with a fresh cookie.
+ */
+authRouter.post('/password-reset/confirm', attemptLimiter, async (req, res, next) => {
+  try {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const rawToken = body['token'];
+    const newPassword = body['newPassword'];
+
+    if (typeof rawToken !== 'string' || rawToken.trim() === '') {
+      throw badRequest('"token" is required', { code: 'missing_reset_token' });
+    }
+    if (typeof newPassword !== 'string' || newPassword === '') {
+      throw badRequest('A new password is required', { code: 'missing_password' });
+    }
+    if (newPassword.length < MIN_PASSWORD_LENGTH) {
+      throw badRequest(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`, {
+        code: 'weak_password',
+      });
+    }
+    if (newPassword.length > MAX_PASSWORD_LENGTH) {
+      throw badRequest(`Password must be at most ${MAX_PASSWORD_LENGTH} characters`, {
+        code: 'weak_password',
+      });
+    }
+
+    const tokenHash = createHash('sha256').update(rawToken.trim()).digest('hex');
+    const user = consumePasswordResetToken(tokenHash, await hashPassword(newPassword));
+    if (user === undefined) {
+      throw new HttpError(400, 'That reset link is invalid, has expired, or has already been used', {
+        code: 'invalid_reset_token',
+      });
+    }
+
+    // The old sessions are already gone; this is the browser that proved it
+    // controls the mailbox, so it gets the only valid session.
+    const session = createSession(user.id);
+    setSessionCookie(res, session.token);
+
+    logApplication({
+      level: 'info',
+      scope: 'auth',
+      message: 'Password reset completed',
+      metadata: { userId: user.id, ip: req.ip ?? null },
+    });
+
+    res.json({ ok: true, user: toPublicUser(user) });
   } catch (error) {
     next(error);
   }

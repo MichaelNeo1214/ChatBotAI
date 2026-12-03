@@ -160,6 +160,19 @@ export function createApp() {
     const scriptSrc = isAuthPage
       ? "'self' 'unsafe-eval' 'unsafe-inline'"
       : "'self'";
+    // Firebase Auth is called from the browser only on the sign-in page: the
+    // popup resolves through <project>.firebaseapp.com and the ID token comes
+    // back from identitytoolkit. The main app proxies every AI call through
+    // this server, so its connect-src stays limited to Supabase and the
+    // translation endpoint it really uses.
+    const connectSrc = isAuthPage
+      ? "'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com " +
+        "https://www.googleapis.com https://apis.google.com https://*.firebaseapp.com"
+      : "'self' https://ydumwqgwoqwfhnyaskfe.supabase.co " +
+        "wss://ydumwqgwoqwfhnyaskfe.supabase.co https://api.mymemory.translated.net";
+    const frameSrc = isAuthPage
+      ? "frame-src https://*.firebaseapp.com https://accounts.google.com; "
+      : '';
 
     res.setHeader(
       'Content-Security-Policy',
@@ -171,9 +184,9 @@ export function createApp() {
         "style-src-attr 'unsafe-inline'; " +
         "font-src 'self' data:; " +
         "img-src 'self' data: blob:; " +
-        "connect-src 'self' https://ydumwqgwoqwfhnyaskfe.supabase.co " +
-        "wss://ydumwqgwoqwfhnyaskfe.supabase.co https://api.mymemory.translated.net; " +
-        "worker-src 'self' blob:; " +
+        `connect-src ${connectSrc}; ` +
+        `worker-src 'self' blob:; ` +
+        frameSrc +
         "manifest-src 'self'; " +
         "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
     );

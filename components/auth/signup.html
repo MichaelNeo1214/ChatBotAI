@@ -17,6 +17,11 @@
     <script src="/vendor/react-dom/18.3.1/react-dom.production.min.js"></script>
     <script src="/vendor/babel/7.29.12/babel.min.js"></script>
     <script src="/vendor/three/r128/three.min.js"></script>
+    <!-- Firebase Auth, vendored so script-src can stay 'self': the popup itself
+         runs on <project>.firebaseapp.com, which the auth CSP allows in
+         frame-src. The server verifies the ID token against Google's JWKS. -->
+    <script src="/vendor/firebase/13.1.0/firebase-app-compat.js"></script>
+    <script src="/vendor/firebase/13.1.0/firebase-auth-compat.js"></script>
     <script src="js/script.js" type="text/babel"></script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { config } from '../config.ts';
 import { db } from './index.ts';
 
 export interface UserRow {
@@ -14,6 +15,12 @@ export interface UserRow {
   totp_secret?: string | null;
   totp_backup_codes?: string | null;
   totp_enabled?: number;
+  /** Firebase subject for a Google-linked account. */
+  google_uid?: string | null;
+  /** 'email' for a password account, 'google' for one created by Google. */
+  auth_provider?: string;
+  /** Avatar supplied by Google, when the account was linked. */
+  avatar_url?: string | null;
 }
 
 /** A user without the password hash — safe to send to a client. */
@@ -223,4 +230,181 @@ export function updateBackupCodes(userId: string, remaining: readonly string[]):
 export function claimConversations(fromOwnerId: string, toUserId: string): number {
   if (fromOwnerId === toUserId) return 0;
   return Number(statements.claimConversations.run(toUserId, fromOwnerId).changes);
+}
+
+// ---------------------------------------------------------------------------
+// Google Sign-In (Firebase) accounts
+// ---------------------------------------------------------------------------
+
+/** The identity a verified Firebase ID token asserts. */
+export interface GoogleProfile {
+  googleUid: string;
+  email: string;
+  name?: string;
+  avatarUrl?: string;
+}
+
+/**
+ * True for an account created through Google that has never set a password.
+ *
+ * `password_hash` is `''` rather than NULL because databases created before
+ * this feature declared the column NOT NULL, and SQLite cannot relax that in
+ * place. Both spellings mean the same thing: there is no password to verify.
+ */
+export function isGoogleOnlyAccount(user: Pick<UserRow, 'password_hash'>): boolean {
+  return (user.password_hash ?? '') === '';
+}
+
+export function findUserByGoogleUid(googleUid: string): UserRow | undefined {
+  return db.prepare(`SELECT * FROM users WHERE google_uid = ?`).get(googleUid) as unknown as
+    | UserRow
+    | undefined;
+}
+
+function adminEmails(): string[] {
+  // config already trims, lowercases and drops empty entries.
+  return config.adminEmails.map((entry) => normalizeEmail(entry)).filter((entry) => entry !== '');
+}
+
+/**
+ * Resolves a Google identity to a local account, creating or linking as needed.
+ *
+ * Order matters:
+ *
+ *   1. The Firebase subject already exists  → refresh a missing avatar.
+ *   2. An email/password account already owns that address → attach the
+ *      subject and mark the address verified, keeping the existing password so
+ *      both sign-in methods work for the same account.
+ *   3. Otherwise a new account is created with no password.
+ *
+ * Matching on the subject first is what stops a second Google account with a
+ * recycled email from taking over an account it does not own.
+ */
+export function findOrCreateGoogleUser(profile: GoogleProfile): UserRow {
+  const googleUid = profile.googleUid.trim();
+  const email = normalizeEmail(profile.email);
+  if (googleUid === '' || email === '' || !email.includes('@')) {
+    throw new Error('A Google profile needs both a subject and an email address');
+  }
+  const avatarUrl = (profile.avatarUrl ?? '').trim();
+
+  const byUid = findUserByGoogleUid(googleUid);
+  if (byUid !== undefined) {
+    if ((byUid.avatar_url ?? '') === '' && avatarUrl !== '') {
+      db.prepare(
+        `UPDATE users SET avatar_url = ?, updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ?`,
+      ).run(avatarUrl, byUid.id);
+    }
+    return findUserById(byUid.id) as UserRow;
+  }
+
+  const byEmail = findUserByEmail(email);
+  if (byEmail !== undefined) {
+    // Link, do not overwrite: password_hash stays so the owner can still sign
+    // in with the password they already chose.
+    db.prepare(
+      `UPDATE users
+       SET google_uid = ?, email_verified = 1, email_verification_token = NULL,
+           email_verification_expires_at = NULL,
+           avatar_url = COALESCE(NULLIF(avatar_url, ''), ?),
+           updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
+       WHERE id = ?`,
+    ).run(googleUid, avatarUrl === '' ? null : avatarUrl, byEmail.id);
+    db.prepare(`INSERT OR IGNORE INTO user_settings (user_id) VALUES (?)`).run(byEmail.id);
+    return findUserById(byEmail.id) as UserRow;
+  }
+
+  const id = randomUUID();
+  const name = (profile.name ?? '').trim() || email.split('@')[0] || 'User';
+  const role = adminEmails().includes(email) ? 'admin' : 'user';
+  db.prepare(
+    `INSERT INTO users
+       (id, email, email_key, name, password_hash, role, email_verified, google_uid, auth_provider, avatar_url)
+     VALUES (?, ?, ?, ?, '', ?, 1, ?, 'google', ?)`,
+  ).run(id, profile.email.trim(), email, name, role, googleUid, avatarUrl === '' ? null : avatarUrl);
+
+  // Settings are normally created lazily on first read; a Google sign-up is the
+  // one path that would otherwise leave a fresh account with no row at all.
+  db.prepare(`INSERT OR IGNORE INTO user_settings (user_id) VALUES (?)`).run(id);
+
+  const created = findUserById(id);
+  if (created === undefined) throw new Error(`User ${id} vanished immediately after insert`);
+  return created;
+}
+
+// ---------------------------------------------------------------------------
+// Password reset tokens (single use, SHA-256 hashed at rest)
+// ---------------------------------------------------------------------------
+
+/**
+ * Stores a new reset token and retires any unused predecessor.
+ *
+ * Retiring the old row is what makes "the link in the newest email" the only
+ * working one: requesting a second reset does not leave the first alive.
+ */
+export function createPasswordResetToken(userId: string, tokenHash: string, expiresAt: string): void {
+  const now = new Date().toISOString();
+  db.prepare(`UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL`).run(
+    now,
+    userId,
+  );
+  db.prepare(
+    `INSERT INTO password_reset_tokens (id, user_id, token_hash, expires_at, used_at, created_at)
+     VALUES (?, ?, ?, ?, NULL, ?)`,
+  ).run(randomUUID(), userId, tokenHash, expiresAt, now);
+}
+
+/**
+ * Consumes a reset token and sets the new password in one transaction.
+ *
+ * Returns undefined for an unknown, expired or already-used token — the caller
+ * answers the same 400 for all three, so a token cannot be probed. On success
+ * every session for the account is deleted first: a reset is the one moment a
+ * stolen cookie must stop working immediately. The caller then issues a fresh
+ * session for the browser that performed the reset.
+ */
+export function consumePasswordResetToken(
+  tokenHash: string,
+  newPasswordHash: string,
+): UserRow | undefined {
+  const database = db;
+  const now = new Date().toISOString();
+
+  database.exec('BEGIN IMMEDIATE');
+  try {
+    const row = database
+      .prepare(
+        `SELECT id, user_id FROM password_reset_tokens
+         WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?
+         LIMIT 1`,
+      )
+      .get(tokenHash, now) as { id: string; user_id: string } | undefined;
+
+    if (row === undefined) {
+      database.exec('ROLLBACK');
+      return undefined;
+    }
+
+    database
+      .prepare(`UPDATE password_reset_tokens SET used_at = ? WHERE id = ?`)
+      .run(now, row.id);
+    database
+      .prepare(
+        `UPDATE users
+         SET password_hash = ?, email_verified = 1,
+             updated_at = strftime('%Y-%m-%d %H:%M:%f', 'now')
+         WHERE id = ?`,
+      )
+      .run(newPasswordHash, row.user_id);
+    // A password reset revokes every existing session, then the route issues a
+    // new one for whoever proved control of the mailbox.
+    database.prepare(`DELETE FROM sessions WHERE user_id = ?`).run(row.user_id);
+    database.prepare(`DELETE FROM user_sessions WHERE user_id = ?`).run(row.user_id);
+
+    database.exec('COMMIT');
+    return findUserById(row.user_id);
+  } catch (error) {
+    database.exec('ROLLBACK');
+    throw error;
+  }
 }

@@ -9,10 +9,18 @@ CREATE TABLE IF NOT EXISTS users (
   email                 TEXT NOT NULL,
   email_key             TEXT NOT NULL UNIQUE,
   name                  TEXT NOT NULL,
-  password_hash         TEXT NOT NULL,
+  -- Nullable on purpose: a Google-only account has no password until the
+  -- owner sets one through the emailed reset flow. Legacy databases created
+  -- this column NOT NULL, so the repository writes '' there instead of null.
+  password_hash         TEXT,
   role                  TEXT NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin', 'superadmin')),
   status                TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended', 'deleted')),
   email_verified        INTEGER NOT NULL DEFAULT 0,
+  -- Google Sign-In: the Firebase subject, how the account was first created,
+  -- and the avatar the provider supplied.
+  google_uid            TEXT,
+  auth_provider         TEXT NOT NULL DEFAULT 'email',
+  avatar_url            TEXT,
   email_verification_token TEXT,
   email_verification_expires_at TEXT,
   password_reset_token  TEXT,
@@ -101,6 +109,29 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_expiry ON sessions(expires_at);
+
+-- One account per Google subject. The partial unique index lives in
+-- src/db/index.ts instead of here: on a database written before this column
+-- existed the index would be created before the ADD COLUMN migration had a
+-- chance to run, and CREATE INDEX on a missing column fails.
+
+-- ============================================================================
+-- Entity 5: password_reset_tokens — single-use emailed reset links
+--
+-- Only the SHA-256 digest is stored, so a database leak cannot be turned into
+-- working reset links. A row is consumed by stamping used_at, never deleted,
+-- which keeps an audit trail of when a password was last reset.
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash  TEXT NOT NULL UNIQUE,
+  expires_at  TEXT NOT NULL,
+  used_at     TEXT,
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_hash ON password_reset_tokens(token_hash);
+CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_user ON password_reset_tokens(user_id);
 
 -- ============================================================================
 -- Entity 5: conversations — Metadata, temporary chat, branch tree, sharing

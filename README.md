@@ -165,6 +165,10 @@ Selecting a provider preset without supplying a key returns
 | `POST` | `/api/auth/signup` | Express only | Register a new account. |
 | `POST` | `/api/auth/login` | Express only | Authenticate and start a session. |
 | `POST` | `/api/auth/logout` | Express only | End the active session. |
+| `GET` | `/api/auth/firebase-config` | Both | Public Firebase web config, or `{ enabled: false }`. |
+| `POST` | `/api/auth/google` | Both | Exchange a Firebase ID token for a session. |
+| `POST` | `/api/auth/password-reset/request` | Both | Email a single-use reset link (always `200`). |
+| `POST` | `/api/auth/password-reset/confirm` | Both | Set the new password, revoke old sessions. |
 | `GET` | `/api/conversations` | Express only | List saved conversations. |
 | `GET` | `/api/conversations/:id` | Express only | Fetch a conversation and its messages. |
 | `PATCH` | `/api/conversations/:id` | Express only | Rename a conversation. |
@@ -236,6 +240,15 @@ when running behind a trusted reverse proxy and set it to the exact hop count.
 - **Authentication & sessions:** Passwords are hashed with `scrypt` from
   `node:crypto`. Session tokens are stored only as SHA-256 hashes inside
   `httpOnly`, `sameSite=lax` cookies.
+- **Google Sign-In:** The browser receives a Firebase ID token; the server
+  verifies the RS256 signature against Google's public JWKS and checks `aud`,
+  `iss`, `exp`, `sub` and `email_verified` before creating or linking an
+  account. No service-account key is stored anywhere.
+- **Password reset:** Links carry 32 random bytes; only the SHA-256 digest is
+  stored (`password_reset_tokens`), links expire after 30 minutes and are
+  single-use, the request endpoint answers identically for unknown addresses,
+  and confirming a reset deletes every existing session before issuing a new
+  one.
 - **Timing-safe login:** Failed logins validate against a dummy hash when an
   account does not exist to prevent email enumeration via response timing.
 - **XSS & KaTeX hardening:** All rendered model output is sanitized with
@@ -268,11 +281,53 @@ test/                   Automated test suite (node:test)
 
 ---
 
+## Accounts: Google Sign-In and email password reset
+
+Sign-in and sign-up offer exactly two methods: email + password, and Google.
+
+### Firebase Spark (free)
+
+1. Create a project at <https://console.firebase.google.com> (Spark plan).
+2. Authentication -> Sign-in method -> enable **Google**.
+3. Project settings -> General -> add a **Web app** and copy the config into
+   `.env`:
+
+```bash
+FIREBASE_API_KEY=...
+FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
+FIREBASE_PROJECT_ID=your-project
+FIREBASE_APP_ID=1:1234567890:web:abcdef
+```
+
+4. Authentication -> Settings -> **Authorized domains**: add `localhost` and
+   your deployment host.
+
+The browser SDK is vendored under `vendor/firebase/13.1.0/`, so the auth page
+keeps `script-src 'self'`; the popup itself runs on `<project>.firebaseapp.com`,
+which the auth page's CSP allows in `frame-src`.
+
+### Free SMTP for reset links
+
+Any standard SMTP relay works — a Gmail App Password, Brevo's free tier, or
+Resend's SMTP bridge:
+
+```bash
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=you@gmail.com
+SMTP_PASS=your-16-character-app-password
+SMTP_FROM=you@gmail.com
+```
+
+With no SMTP configured, the reset link is printed to the server log and, when
+`NODE_ENV` is not `production`, returned as `devResetUrl` so the flow can be
+completed without a mailbox.
+
+---
+
 ## Roadmap / Not yet wired
 
-- Email verification and password reset flows (Express build).
-- OAuth social sign-in buttons (Google / GitHub / Apple) currently display a
-  status notice rather than failing silently.
 - Billing, Usage, Analytics, 2FA, and password change panels in Settings are UI
   scaffolds awaiting backend service integration.
 - Plugins and Skills menus are placeholders.

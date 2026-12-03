@@ -156,26 +156,27 @@ describe('auth form', () => {
     has(authForm, /email\.trim\(\)\.toLowerCase\(\)/, 'auth form');
   });
 
-  it('inlines the password input so no component boundary can remount it', () => {
+  it('inlines the password inputs so no component boundary can remount them', () => {
     // Regression: the field was first a component defined inside the parent
     // (new component type per keystroke -> React remounted it -> focus lost),
     // then a child component that still sat on the render path. Inlining the
-    // element removes the boundary entirely, so nothing can tear it down.
+    // elements removes the boundary entirely, so nothing can tear them down.
     lacks(authForm, /PasswordField/, 'auth form must not define or use a password component');
 
-    // Two real password fields, one per form, each wired to the shared state.
+    // Sign in and sign up share one field; the reset view has two.
     const inputs = authForm.match(/type=\{showPassword \? "text" : "password"\}/g) ?? [];
-    assert.equal(inputs.length, 2, 'expected a password input on both forms');
+    assert.equal(inputs.length, 3, 'expected a password input for every field');
 
     has(authForm, /value=\{password\}/, 'password input');
     has(authForm, /onChange=\{e => setPassword\(e\.target\.value\)\}/, 'password input');
-    has(authForm, /autoComplete="current-password"/, 'login password');
-    has(authForm, /autoComplete="new-password" minLength=\{8\}/, 'signup password');
+    has(authForm, /autoComplete=\{isLogin \? "current-password" : "new-password"\}/, 'password autocomplete');
+    has(authForm, /value=\{newPassword\}/, 'new password input');
+    has(authForm, /value=\{confirmPassword\}/, 'confirmation input');
   });
 
   it('keeps the show/hide toggle reachable', () => {
     const toggles = authForm.match(/aria-pressed=\{showPassword\}/g) ?? [];
-    assert.equal(toggles.length, 2, 'both forms need a visibility toggle');
+    assert.equal(toggles.length, 3, 'every password field needs a visibility toggle');
     has(authForm, /onClick=\{\(\) => setShowPassword\(v => !v\)\}/, 'toggle');
     has(authForm, /aria-label=\{showPassword \? "Hide password" : "Show password"\}/, 'toggle');
   });
@@ -184,7 +185,7 @@ describe('auth form', () => {
     // Without a positioned ancestor the absolutely-placed button escapes the
     // card and the caret sits under it.
     const wrappers = authForm.match(/position: "relative", width: "100%"/g) ?? [];
-    assert.ok(wrappers.length >= 2, 'each password field needs a relative wrapper');
+    assert.ok(wrappers.length >= 3, 'each password field needs a relative wrapper');
     has(authForm, /paddingRight: "3\.25rem"/, 'input reserves room for the button');
   });
 });

@@ -785,10 +785,10 @@ Sediakan tombol `+` atau `Tools` di dekat input prompt untuk membuka daftar tool
 - [x] Login.
 - [x] Logout.
 - [x] Email verification.
-- [ ] Password reset.
+- [x] Password reset via email link (30 menit, single-use, `password_reset_tokens`).
 - [ ] Change password.
 - [ ] Change email.
-- [ ] Google OAuth.
+- [x] Google Sign-In (Firebase Spark free tier; ID token diverifikasi RS256 terhadap JWKS Google).
 - [x] Account profile.
 - [x] Profile picture.
 - [x] Display name.

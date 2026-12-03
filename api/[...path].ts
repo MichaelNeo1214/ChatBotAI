@@ -56,6 +56,10 @@ type Res = ServerResponse;
  * path even though it starts with `/api/models`.
  */
 const ENGINE_PREFIXES = [
+  // Auth handles its own files for signup/login/me/logout/account, but the
+  // Google and password-reset endpoints only exist in the Express router, so
+  // the catch-all must own those subpaths for them to work on Vercel.
+  '/api/auth',
   '/api/canvas',
   '/api/chats',
   '/api/byok',

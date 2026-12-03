@@ -99,15 +99,16 @@ describe('logout empties the view but keeps the account history', () => {
 describe('password visibility toggle actually toggles', () => {
   it('binds the input type to the toggle state', () => {
     // Regression: the type was hardcoded to "password", so the button changed
-    // state but the field never changed.
+    // state but the field never changed. Sign in/sign up share one field and
+    // the reset view has two, all bound to the same visibility state.
     const bound = authForm.match(/type=\{showPassword \? "text" : "password"\}/g) ?? [];
-    assert.equal(bound.length, 2, 'both password fields must bind their type');
+    assert.equal(bound.length, 3, 'every password field must bind its type');
     lacks(authForm, /type="password"/, 'auth form must not hardcode the input type');
   });
 
   it('keeps the button wired to the state it flips', () => {
     const buttons = authForm.match(/onClick=\{\(\) => setShowPassword\(v => !v\)\}/g) ?? [];
-    assert.equal(buttons.length, 2, 'both forms need a working toggle');
+    assert.equal(buttons.length, 3, 'every password field needs a working toggle');
     has(authForm, /aria-pressed=\{showPassword\}/, 'auth form');
   });
 

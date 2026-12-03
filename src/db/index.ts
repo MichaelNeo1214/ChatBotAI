@@ -187,6 +187,11 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; ddl: string 
   { table: 'ai_models', column: 'fallback_model_ids', ddl: "TEXT NOT NULL DEFAULT '[]'" },
   // Section 23.1: optional TOTP MFA flag beside the stored secret.
   { table: 'users', column: 'totp_enabled', ddl: 'INTEGER NOT NULL DEFAULT 0' },
+  // Google Sign-In: Firebase subject, how the account was created, and the
+  // avatar the provider returned. Existing rows keep 'email' as the provider.
+  { table: 'users', column: 'google_uid', ddl: 'TEXT' },
+  { table: 'users', column: 'auth_provider', ddl: "TEXT NOT NULL DEFAULT 'email'" },
+  { table: 'users', column: 'avatar_url', ddl: 'TEXT' },
 ];
 
 function hasColumn(database: DatabaseSync, table: string, column: string): boolean {
@@ -278,6 +283,13 @@ function open(): DatabaseSync {
 
   finishLegacyMigration(database, legacy);
   ensureAddedColumns(database);
+  // Must run after ensureAddedColumns: on a pre-Google database the column is
+  // added there, and an index cannot be created on a column that does not yet
+  // exist. The WHERE clause keeps email-only accounts (google_uid NULL) from
+  // colliding, since several rows legitimately have no subject.
+  database.exec(
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_uid ON users(google_uid) WHERE google_uid IS NOT NULL',
+  );
   relaxShareConversation(database);
 
   handle = database;

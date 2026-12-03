@@ -130,8 +130,18 @@ describe('serverless boundary', () => {
  * frontend actually calls, does a file exist that Vercel will route it to?
  */
 describe('serverless auth routing', () => {
-  const AUTH_ROUTES = ['me', 'login', 'signup', 'logout', 'logout-all', 'account'] as const;
-
+  /**
+   * Two ways an auth path can be routable on Vercel:
+   *
+   *  - it owns a file in api/auth/ (signup, login, me, logout, logout-all,
+   *    account), or
+   *  - it is served by the api/[...path].ts catch-all, which owns /api/auth and
+   *    hands the request to the same Express router the local server runs
+   *    (google, firebase-config, password-reset/*).
+   *
+   * Either way the route has to be registered in src/routes/auth.ts, so a typo
+   * in one caller is still caught here.
+   */
   it('has a routable file for every auth path the frontend calls', () => {
     const callers = ['js/script.js', 'components/auth/js/script.js'];
     const called = new Set<string>();
@@ -143,22 +153,27 @@ describe('serverless auth routing', () => {
       } catch {
         continue;
       }
-      for (const match of source.matchAll(/\/api\/auth\/([a-z-]+)/g)) {
+      // Nested actions ("password-reset/request") are captured whole.
+      for (const match of source.matchAll(/\/api\/auth\/([a-z-]+(?:\/[a-z-]+)?)/g)) {
         called.add(match[1]!);
       }
     }
 
     assert.ok(called.size > 0, 'expected the frontend to call some auth route');
 
+    const engine = readFileSync(path.join(ROOT, 'api', '[...path].ts'), 'utf8');
+    const routes = readFileSync(path.join(ROOT, 'src', 'routes', 'auth.ts'), 'utf8');
+
     for (const route of called) {
+      if (existsSync(path.join(ROOT, 'api', 'auth', `${route}.ts`))) continue;
+
       assert.ok(
-        AUTH_ROUTES.includes(route as (typeof AUTH_ROUTES)[number]),
-        `frontend calls /api/auth/${route}, which is not a known auth route`,
+        engine.includes("'/api/auth'"),
+        `frontend calls /api/auth/${route} and the engine does not own /api/auth`,
       );
       assert.ok(
-        existsSync(path.join(ROOT, 'api', 'auth', `${route}.ts`)),
-        `frontend calls /api/auth/${route} but api/auth/${route}.ts does not exist, ` +
-          'so Vercel cannot route it and it will 404',
+        routes.includes(`'/${route}'`),
+        `frontend calls /api/auth/${route} but src/routes/auth.ts never registers it`,
       );
     }
   });
