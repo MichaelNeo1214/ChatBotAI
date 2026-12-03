@@ -279,9 +279,9 @@ describe('frontend surfaces', () => {
   const sw = read('sw.js');
 
   it('registers both scripts before script.js', () => {
-    const integrationIndex = html.indexOf('<script src="js/integrations.js"');
-    const billingIndex = html.indexOf('<script src="js/billing-feedback.js"');
-    const scriptIndex = html.indexOf('<script src="js/script.js"');
+    const integrationIndex = html.indexOf('src="js/integrations.js"');
+    const billingIndex = html.indexOf('src="js/billing-feedback.js"');
+    const scriptIndex = html.indexOf('src="js/script.js"');
     assert.ok(integrationIndex > 0);
     assert.ok(billingIndex > 0);
     assert.ok(scriptIndex > 0);
@@ -290,7 +290,7 @@ describe('frontend surfaces', () => {
   });
 
   it('precaches the new scripts and bumps the cache name', () => {
-    assert.match(sw, /CACHE_NAME = 'chatbotai-static-v17'/);
+    assert.match(sw, /CACHE_NAME = 'chatbotai-static-v18'/);
     assert.match(sw, /'\/js\/integrations\.js'/);
     assert.match(sw, /'\/js\/billing-feedback\.js'/);
   });

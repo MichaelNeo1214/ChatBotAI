@@ -4,6 +4,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { ROOT_DIR, STATIC_FILES, STATIC_MOUNTS, config } from './config.ts';
 import { errorHandler, notFoundHandler } from './middleware/errors.ts';
 import { identifyOwner } from './middleware/owner.ts';
+import { rejectPathTraversal } from './middleware/path-guard.ts';
 import { trafficMiddleware } from './middleware/traffic.ts';
 import { activityRouter } from './routes/activity.ts';
 import { adminRouter } from './routes/admin.ts';
@@ -135,6 +136,9 @@ export function createApp() {
 
   app.disable('x-powered-by');
 
+  // Refuse traversal attempts before anything resolves a path.
+  app.use(rejectPathTraversal);
+
   // Measured HTTP traffic for the admin Network usage panel. It only counts
   // bytes this process actually read and wrote; it never claims host-wide
   // interface counters.
@@ -170,6 +174,7 @@ export function createApp() {
         "connect-src 'self' https://ydumwqgwoqwfhnyaskfe.supabase.co " +
         "wss://ydumwqgwoqwfhnyaskfe.supabase.co https://api.mymemory.translated.net; " +
         "worker-src 'self' blob:; " +
+        "manifest-src 'self'; " +
         "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
     );
     res.setHeader('X-Content-Type-Options', 'nosniff');

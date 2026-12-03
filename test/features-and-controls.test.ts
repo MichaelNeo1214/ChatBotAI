@@ -160,7 +160,7 @@ describe('voice panel is a real feature', () => {
   });
 
   it('is wired into the page, the service worker and the styles', () => {
-    has(html, /<script src="js\/voice\.js"><\/script>/, 'index.html');
+    has(html, /<script defer src="js\/voice\.js"><\/script>/, 'index.html');
     has(sw, /'\/js\/voice\.js'/, 'sw.js precache');
     has(css, /\.btn-msg-action\.is-speaking/, 'css/style.css');
     has(scriptJs, /ChatBotVoice\.attach\(speakBtn\)/, 'message binding');
@@ -182,7 +182,7 @@ describe('voice panel is a real feature', () => {
 
 describe('offline and caching', () => {
   it('bumps the cache so new assets are actually fetched', () => {
-    has(sw, /const CACHE_NAME = 'chatbotai-static-v17'/, 'sw.js');
+    has(sw, /const CACHE_NAME = 'chatbotai-static-v18'/, 'sw.js');
     // Assert the behaviour, not the prose: a cache hit is returned from the
     // cache and the network refresh is issued in the background.
     has(sw, /addEventListener\('fetch'/, 'fetch handler');

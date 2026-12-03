@@ -160,6 +160,22 @@ describe('api/[...path] (Vercel) routing', () => {
     assert.deepEqual(unreachable, [], 'these API prefixes would 404 on Vercel');
   });
 
+  // Live-deployment audit: these families answered 503 (chats) or 404
+  // (notifications, voice, images) while the database path was misresolved.
+  // The catch-all now owns them and storage resolves before any query runs.
+  it('answers the previously failing capability routes', async () => {
+    for (const path of ['/api/features', '/api/images/capabilities', '/api/voice/capabilities']) {
+      const response = await fetch(`${running.base}${path}`);
+      assert.equal(response.status, 200, `${path} must answer 200`);
+      assert.match(response.headers.get('content-type') ?? '', /application\/json/);
+      assert.notEqual(response.headers.get('x-engine-storage'), null, `${path} engine header`);
+    }
+
+    // /api/tools needs a session, but it must be an auth answer, never a 404/503.
+    const tools = await fetch(`${running.base}/api/tools`);
+    assert.ok([200, 401].includes(tools.status), `unexpected /api/tools status ${tools.status}`);
+  });
+
   it('stamps every engine response with the storage durability', async () => {
     const response = await fetch(`${running.base}/api/models`);
     // This suite runs on a temp database, so the honest answer is ephemeral.

@@ -113,16 +113,16 @@ describe('CMS-driven Home content', () => {
 
 describe('static asset wiring', () => {
   test('both scripts load before script.js', () => {
-    const adminAt = html.indexOf('<script src="js/admin.js"></script>');
-    const developerAt = html.indexOf('<script src="js/developer-api.js"></script>');
-    const scriptAt = html.indexOf('<script src="js/script.js"></script>');
+    const adminAt = html.indexOf('<script defer src="js/admin.js"></script>');
+    const developerAt = html.indexOf('<script defer src="js/developer-api.js"></script>');
+    const scriptAt = html.indexOf('<script defer src="js/script.js"></script>');
     assert.ok(adminAt !== -1 && developerAt !== -1 && scriptAt !== -1);
     assert.ok(adminAt < scriptAt, 'admin.js loads before script.js');
     assert.ok(developerAt < scriptAt, 'developer-api.js loads before script.js');
   });
 
   test('the service worker precaches both scripts under a new cache version', () => {
-    has(sw, /const CACHE_NAME = 'chatbotai-static-v17'/, 'cache version');
+    has(sw, /const CACHE_NAME = 'chatbotai-static-v18'/, 'cache version');
     has(sw, /'\/js\/admin\.js'/, 'admin.js precache');
     has(sw, /'\/js\/developer-api\.js'/, 'developer-api.js precache');
   });

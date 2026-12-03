@@ -40,7 +40,7 @@ describe('task and notification modules are loaded', () => {
   it('precaches both modules and bumps the cache name', () => {
     has(sw, /'\/js\/tasks\.js'/, 'sw.js precache tasks');
     has(sw, /'\/js\/notifications\.js'/, 'sw.js precache notifications');
-    has(sw, /CACHE_NAME = 'chatbotai-static-v17'/, 'sw.js cache version');
+    has(sw, /CACHE_NAME = 'chatbotai-static-v18'/, 'sw.js cache version');
   });
 });
 

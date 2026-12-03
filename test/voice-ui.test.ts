@@ -187,8 +187,8 @@ describe('audio tools (11.4)', () => {
 
 describe('load order, precache and styling', () => {
   it('loads js/voice.js before js/script.js and precaches it', () => {
-    const voiceAt = html.indexOf('<script src="js/voice.js"></script>');
-    const scriptAt = html.indexOf('<script src="js/script.js"></script>');
+    const voiceAt = html.indexOf('src="js/voice.js"');
+    const scriptAt = html.indexOf('src="js/script.js"');
     assert.ok(voiceAt > 0, 'index.html must load js/voice.js');
     assert.ok(scriptAt > voiceAt, 'js/voice.js must load before js/script.js');
     assert.match(sw, /'\/js\/voice\.js'/);

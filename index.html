@@ -2688,52 +2688,52 @@ South,Feb,1400</textarea>
         </div>
     </div>
 
-    <script src="vendor/dompurify/3.4.17/purify.min.js"></script>
+    <script defer src="vendor/dompurify/3.4.17/purify.min.js"></script>
     <!-- pdf.js: extracts text from uploaded PDFs entirely client-side (lightweight RAG).
          v6 is ESM-only, so js/pdfjs-init.js imports the module and exposes a
          ready-promise while keeping the rest of the page on classic scripts. -->
-    <script src="js/pdfjs-init.js"></script>
+    <script defer src="js/pdfjs-init.js"></script>
     <!-- Supabase: optional cloud sync (auth + Postgres). IndexedDB stays the UI source of truth. -->
-    <script src="vendor/supabase/2.117.3/supabase.min.js"></script>
+    <script defer src="vendor/supabase/2.117.3/supabase.min.js"></script>
     <!-- KaTeX: renders $...$ and $$...$$ in replies. Optional - the Markdown
          pipeline falls back to showing raw LaTeX when it is absent. -->
     <script defer src="vendor/katex/0.16.11/katex.min.js"></script>
     <!-- LaTeX delimiter rules; must load before script.js consumes them. -->
-    <script src="js/markdown-math.js"></script>
+    <script defer src="js/markdown-math.js"></script>
     <!-- Single source of truth for every user preference. -->
-    <script src="js/settings.js"></script>
-<script src="js/voice.js"></script>
-<script src="js/memory.js"></script>
-<script src="js/canvas.js"></script>
+    <script defer src="js/settings.js"></script>
+<script defer src="js/voice.js"></script>
+<script defer src="js/memory.js"></script>
+<script defer src="js/canvas.js"></script>
     <!-- Share-link encoding, parsing and client-side routing. -->
-    <script src="js/share.js"></script>
+    <script defer src="js/share.js"></script>
     <!-- Read-only shared-conversation view; renders on load and on hashchange. -->
-    <script src="js/share-view.js"></script>
+    <script defer src="js/share-view.js"></script>
     <!-- Full-screen image preview with zoom and download. -->
-    <script src="js/lightbox.js"></script>
+    <script defer src="js/lightbox.js"></script>
     <!-- Conversation titling: AI summary with a local keyword fallback. -->
-    <script src="js/title.js"></script>
+    <script defer src="js/title.js"></script>
     <!-- Must load first: installs the global error boundary before anything can throw. -->
-    <script src="js/ui.js"></script>
+    <script defer src="js/ui.js"></script>
     <!-- Message-tree engine client: model catalog, branch switcher, Temporary
          Chat, share dialog and export menu. Additive — script.js falls back to
          the legacy transport when this origin does not serve /api/chats. -->
-    <script src="js/chats.js"></script>
+    <script defer src="js/chats.js"></script>
     <!-- Files & knowledge: uploads, the file library and grounded, cited answers. -->
-    <script src="js/knowledge.js"></script>
+    <script defer src="js/knowledge.js"></script>
     <!-- Web search, URL reader, deep research and report export. -->
-    <script src="js/search.js"></script>
-    <script src="js/images.js"></script>
+    <script defer src="js/search.js"></script>
+    <script defer src="js/images.js"></script>
     <!-- Scheduled tasks, reminders and the notification bell (Sections 7, 19). -->
-    <script src="js/tasks.js"></script>
-    <script src="js/notifications.js"></script>
+    <script defer src="js/tasks.js"></script>
+    <script defer src="js/notifications.js"></script>
     <!-- Projects, workspaces, collaboration and the global command palette. -->
-    <script src="js/projects.js"></script>
-    <script src="js/global-search.js"></script>
-    <script src="js/assistants.js"></script>
-    <script src="js/tools-sandbox.js"></script>
-<script src="js/integrations.js"></script>
-<script src="js/billing-feedback.js"></script>
+    <script defer src="js/projects.js"></script>
+    <script defer src="js/global-search.js"></script>
+    <script defer src="js/assistants.js"></script>
+    <script defer src="js/tools-sandbox.js"></script>
+<script defer src="js/integrations.js"></script>
+<script defer src="js/billing-feedback.js"></script>
     <!-- Admin dashboard (Sections 22.1–22.5): users, providers, monitoring, CMS, flags. -->
     <div class="drawer-overlay admin-drawer" id="adminDrawer" hidden>
       <div class="drawer-card admin-card" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
@@ -2958,11 +2958,11 @@ South,Feb,1400</textarea>
       </div>
     </div>
 
-    <script src="js/admin.js"></script>
-    <script src="js/developer-api.js"></script>
+    <script defer src="js/admin.js"></script>
+    <script defer src="js/developer-api.js"></script>
     <!-- Account security: email verification, optional TOTP MFA, retention policy. -->
-    <script src="js/account-security.js"></script>
-    <script src="js/script.js"></script>
+    <script defer src="js/account-security.js"></script>
+    <script defer src="js/script.js"></script>
     <!-- Integration connect dialog -->
     <div class="drawer-overlay" id="integrationModal" hidden>
       <div class="drawer-card" role="dialog" aria-modal="true" aria-labelledby="integrationModalTitle">

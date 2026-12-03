@@ -44,6 +44,7 @@
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { engineStorageInfo } from '../src/services/storage-info.ts';
+import { inspectRequestTarget } from '../src/middleware/path-guard.ts';
 
 type Req = IncomingMessage & { body?: unknown; _body?: boolean };
 type Res = ServerResponse;
@@ -170,6 +171,21 @@ async function engineApp(): Promise<(req: Req, res: Res) => void> {
 export default async function handler(req: Req, res: Res): Promise<void> {
   const url = requestUrl(req);
   const path = url.split('?')[0] ?? url;
+
+  // Same traversal barrier as the Express app: the catch-all must never hand a
+  // crafted path (`%2e%2e`, `..%2f`, a NUL byte) to a router or a file read.
+  const unsafe = inspectRequestTarget(url);
+  if (unsafe !== null) {
+    sendJson(res, 400, {
+      error: {
+        status: 400,
+        code: 'invalid_request_target',
+        message: 'The request path is not valid.',
+        detail: unsafe,
+      },
+    });
+    return;
+  }
 
   if (!isEnginePath(path)) {
     sendJson(res, 404, {

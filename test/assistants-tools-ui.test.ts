@@ -40,7 +40,7 @@ describe('script loading and offline cache', () => {
   test('the service worker precaches both modules under a new cache version', () => {
     has(sw, "'/js/assistants.js'", 'sw.js precache');
     has(sw, "'/js/tools-sandbox.js'", 'sw.js precache');
-    has(sw, /CACHE_NAME = 'chatbotai-static-v17'/, 'sw.js cache version');
+    has(sw, /CACHE_NAME = 'chatbotai-static-v18'/, 'sw.js cache version');
   });
 });
 

@@ -116,6 +116,8 @@ describe('CSP does not break the auth page', () => {
       assert.match(csp, /base-uri 'self'/, `${source} base-uri`);
       assert.match(csp, /frame-ancestors 'none'/, `${source} frame-ancestors`);
       assert.match(csp, /form-action 'self'/, `${source} form-action`);
+      assert.match(csp, /worker-src 'self' blob:/, `${source} worker-src`);
+      assert.match(csp, /manifest-src 'self'/, `${source} manifest-src`);
     }
   });
 });
