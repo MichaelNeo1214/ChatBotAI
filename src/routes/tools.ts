@@ -68,9 +68,14 @@ function parseJson(raw: string): unknown {
   }
 }
 
+// Deliberately unauthenticated. The catalogue is deployment metadata — a tool's
+// key, name, category and whether the registry will run it — with nothing
+// owner-scoped in it, and the palette fetches it during boot. Requiring a
+// session made the first paint of a signed-out visit log a red 401 for data
+// the browser was going to render anyway. Execution (`/:key/execute`), history
+// and assistant bindings still require a user.
 toolsRouter.get('/', LIMITER, (req, res, next) => {
   try {
-    requireUser(req);
     const tools = publicToolList({ ...(capabilitiesOf(req) !== undefined ? { capabilities: capabilitiesOf(req) } : {}) });
     const categories = [...new Set(tools.map((tool) => tool.category))];
     res.json({ tools, total: tools.length, categories });

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, describe, test } from 'node:test';
+import vm from 'node:vm';
 import type { CookieJar, TestServer } from './helpers.ts';
 
 /**
@@ -437,6 +438,35 @@ describe('auth UI markup', () => {
     assert.match(authForm, /Update Password/);
     assert.match(authForm, /reset_token/);
     assert.match(authForm, /history\.replaceState/);
+  });
+
+  /**
+   * The page compiles this file in the browser with Babel Standalone, so a JSX
+   * syntax error in it is invisible to `tsc` and to `node --check` — it surfaced
+   * only as a blank auth page in production (a malformed `<ErrorBanner}`). This
+   * runs the vendored Babel over the vendored file, which is exactly what the
+   * browser does, so the same mistake now fails `npm test`.
+   */
+  test('compiles with the vendored Babel the page loads', () => {
+    const babelPath = path.join(process.cwd(), 'vendor', 'babel', '7.29.12', 'babel.min.js');
+    const sandbox: Record<string, unknown> = { console, setTimeout, clearTimeout, Date, JSON, Math };
+    sandbox['window'] = sandbox;
+    sandbox['self'] = sandbox;
+    sandbox['globalThis'] = sandbox;
+    vm.createContext(sandbox);
+    vm.runInContext(readFileSync(babelPath, 'utf8'), sandbox, { timeout: 30_000 });
+
+    const Babel = sandbox['Babel'] as
+      | { transform: (code: string, options: Record<string, unknown>) => { code: string } }
+      | undefined;
+    assert.ok(Babel !== undefined, 'babel.min.js must expose a global Babel');
+
+    const compiled = Babel.transform(authForm, { presets: ['react'], sourceType: 'script' });
+
+    // The whole file parsed: JSX became element calls.
+    assert.match(compiled.code, /React\.createElement/);
+    // The exact shape that broke it: `<Component}` instead of `<Component />`.
+    assert.doesNotMatch(authForm, /<[A-Z]\w*\}/);
   });
 
   test('wires Google through the Firebase SDK and the server exchange', () => {

@@ -128,10 +128,19 @@ notificationsRouter.get('/', LIMITER, (req, res, next) => {
   }
 });
 
+// Also unauthenticated, on purpose. A visitor with no session has no bell to
+// count, so the honest answer is zero; throwing 401 made every signed-out page
+// load report a failed request in the console. The count itself is still
+// owner-scoped: only a real session reaches the query. `unreadCount` mirrors
+// `unread` for clients that use the longer name.
 notificationsRouter.get('/unread-count', LIMITER, (req, res, next) => {
   try {
-    const userId = requireUser(req);
-    res.json({ unread: countUnreadNotifications(userId) });
+    if (!req.userId) {
+      res.json({ unread: 0, unreadCount: 0 });
+      return;
+    }
+    const userId = req.userId;
+    res.json({ unread: countUnreadNotifications(userId), unreadCount: countUnreadNotifications(userId) });
   } catch (error) {
     next(error);
   }

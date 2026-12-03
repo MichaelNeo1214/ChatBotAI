@@ -569,7 +569,7 @@ function LoginSignupComponent() {
                                 {isLogin ? "Sign in to your Account." : "Create a new account to get started."}
                             </p>
 
-                            <ErrorBanner}
+                            {ErrorBanner}
                             <form onSubmit={submitCredentials} style={{ width: "100%", display: "flex", flexDirection: "column", gap: "0.65rem" }}>
                                 {!isLogin ? (
                                     <input style={input} type="text" placeholder="Full Name" autoComplete="name" required

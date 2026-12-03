@@ -161,6 +161,13 @@ describe('static file serving', () => {
     assert.ok(sources.includes('/share/:shareId'), 'vercel.json must rewrite /share/:shareId');
 
     for (const rewrite of vercel.rewrites ?? []) {
+      // /api rewrites exist for a different reason: a Vercel catch-all function
+      // only matches one path segment, so every engine subpath has to be pointed
+      // at it explicitly. Only the client-side routes serve the app shell.
+      if (rewrite.source.startsWith('/api/')) {
+        assert.equal(rewrite.destination, '/api/[...path]', `${rewrite.source} must reach the engine`);
+        continue;
+      }
       assert.equal(rewrite.destination, '/index.html');
     }
   });

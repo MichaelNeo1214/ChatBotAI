@@ -31,6 +31,162 @@
     {
       "source": "/share/:shareId",
       "destination": "/index.html"
+    },
+    {
+      "source": "/api/auth/google",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/auth/firebase-config",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/auth/password-reset/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/canvas/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/chats/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/byok/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/memories/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/models/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/conversations/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/shares/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/settings/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/knowledge/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/search/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/research/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/images/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/storage/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/voice/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/tasks/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/notifications/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/activity/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/projects/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/workspaces/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/collections/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/assistants/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/agents/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/tools/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/sandbox/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/data-analysis/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/integrations/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/billing/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/usage/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/feedback/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/changelog/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/admin/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/developer/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/v1/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/cms/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/features/:path*",
+      "destination": "/api/[...path]"
+    },
+    {
+      "source": "/api/privacy/:path*",
+      "destination": "/api/[...path]"
     }
   ],
   "headers": [
@@ -63,7 +219,7 @@
         },
         {
           "key": "Permissions-Policy",
-          "value": "camera=(self), geolocation=(), microphone=(self), interest-cohort=()"
+          "value": "camera=(), microphone=(self), geolocation=()"
         },
         {
           "key": "X-Permitted-Cross-Domain-Policies",

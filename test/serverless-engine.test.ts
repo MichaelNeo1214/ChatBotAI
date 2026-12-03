@@ -171,9 +171,41 @@ describe('api/[...path] (Vercel) routing', () => {
       assert.notEqual(response.headers.get('x-engine-storage'), null, `${path} engine header`);
     }
 
-    // /api/tools needs a session, but it must be an auth answer, never a 404/503.
+    // The tool catalogue is public deployment metadata, so a signed-out visit
+    // must receive it: a 401 here was the red console error on first paint.
     const tools = await fetch(`${running.base}/api/tools`);
-    assert.ok([200, 401].includes(tools.status), `unexpected /api/tools status ${tools.status}`);
+    assert.equal(tools.status, 200);
+    const catalog = (await tools.json()) as { tools: unknown[]; total: number };
+    assert.ok(Array.isArray(catalog.tools) && catalog.tools.length > 0, 'a guest gets the catalogue');
+  });
+
+  // Live-deployment audit on https://chat.michaelap.my.id: these exact paths
+  // answered Vercel's own 404 with no cookie. `api/[...path].ts` only matches a
+  // single path segment in a plain @vercel/node project, so nested paths never
+  // reached the engine; vercel.json now rewrites each family. This proves the
+  // handler itself answers them for a visitor who is not signed in.
+  it('answers the guest-facing routes that 404’d in production', async () => {
+    const paths = [
+      '/api/voice/capabilities',
+      '/api/images/capabilities',
+      '/api/notifications/unread-count',
+      '/api/privacy/retention',
+      '/api/cms/public',
+      '/api/tools',
+    ];
+
+    for (const path of paths) {
+      const response = await fetch(`${running.base}${path}`);
+      assert.equal(response.status, 200, `${path} must answer 200 for a guest`);
+      assert.match(response.headers.get('content-type') ?? '', /application\/json/, path);
+    }
+
+    const unread = (await (await fetch(`${running.base}/api/notifications/unread-count`)).json()) as {
+      unread: number;
+      unreadCount: number;
+    };
+    assert.equal(unread.unread, 0, 'a guest has nothing unread');
+    assert.equal(unread.unreadCount, 0, 'the long-form key is served too');
   });
 
   it('stamps every engine response with the storage durability', async () => {
@@ -226,15 +258,92 @@ describe('vercel.json declarations', () => {
     assert.deepEqual(unanchoredDirectories, [], 'directory rules must start with "/"');
   });
 
-  it('does not rewrite an engine path somewhere else', () => {
+  it('only ever rewrites an engine path to the engine catch-all', () => {
     const enginePaths = ['/api/chats', '/api/byok', '/api/models', '/api/conversations', '/api/shares'];
     for (const rewrite of config.rewrites ?? []) {
       for (const enginePath of enginePaths) {
-        assert.ok(
-          !rewrite.source.startsWith(enginePath),
-          `${rewrite.source} would shadow the engine route family ${enginePath}`,
+        if (!rewrite.source.startsWith(enginePath)) continue;
+        assert.equal(
+          rewrite.destination,
+          '/api/[...path]',
+          `${rewrite.source} must reach the engine, not ${rewrite.destination}`,
         );
       }
+    }
+  });
+
+  /** `:path*` is the only wildcard used here; everything else is literal. */
+  function patternOf(source: string): RegExp {
+    const escaped = source
+      .split(':path*')
+      .join('\u0000')
+      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      .split('\u0000')
+      .join('.*');
+    return new RegExp(`^${escaped}$`);
+  }
+
+  // A Vercel `[...path].ts` function only matches ONE path segment when the
+  // project is not Next.js: /api/voice/capabilities never reaches the function
+  // and the platform answers 404. Every engine family with subpaths therefore
+  // needs an explicit splat rewrite whose destination is the catch-all file.
+  it('rewrites every engine family’s subpaths to the catch-all', () => {
+    const apiSource = readFileSync(path.join(root, 'api', '[...path].ts'), 'utf8');
+    const start = apiSource.indexOf('const ENGINE_PREFIXES');
+    const end = apiSource.indexOf('];', start);
+    assert.ok(start !== -1 && end !== -1, 'ENGINE_PREFIXES must be a literal array');
+
+    const prefixes = [...apiSource.slice(start, end).matchAll(/'\/api\/[^']*'/g)].map((match) =>
+      match[0].slice(1, -1),
+    );
+    assert.ok(prefixes.length > 30, 'expected the full engine prefix list');
+
+    const splat = (config.rewrites ?? [])
+      .filter((rewrite) => rewrite.destination === '/api/[...path]')
+      .map((rewrite) => rewrite.source);
+
+    // A family may be covered by its own splat or by an ancestor's: the engine
+    // lists both /api/search and /api/search/global, and /api/search/:path*
+    // already reaches the second one.
+    const patterns = splat.map((source) => patternOf(source));
+    const missing = prefixes
+      // /api/auth keeps dedicated Supabase-backed function files for signup,
+      // login, me, logout, logout-all and account, so only its Google and
+      // password-reset subpaths belong to the engine.
+      .filter((prefix) => prefix !== '/api/auth')
+      .filter((prefix) => !patterns.some((pattern) => pattern.test(`${prefix}/probe`)));
+    assert.deepEqual(missing, [], 'these families would 404 on any nested path');
+
+    for (const owned of ['/api/auth/google', '/api/auth/firebase-config', '/api/auth/password-reset/:path*']) {
+      assert.ok(splat.includes(owned), `${owned} must reach the engine`);
+    }
+  });
+
+  // The rewrites run before filesystem routing, so a splat that also matches a
+  // dedicated file would send that family to the /tmp engine database instead.
+  it('never shadows a dedicated function file', () => {
+    const matchers = (config.rewrites ?? []).map((rewrite) => ({
+      source: rewrite.source,
+      pattern: patternOf(rewrite.source),
+    }));
+
+    const dedicated = [
+      '/api/chat',
+      '/api/image',
+      '/api/health',
+      '/api/title',
+      '/api/auth',
+      '/api/auth/signup',
+      '/api/auth/login',
+      '/api/auth/me',
+      '/api/auth/logout',
+      '/api/auth/logout-all',
+      '/api/auth/account',
+    ];
+
+    for (const pathname of dedicated) {
+      const shadowed = matchers.filter((matcher) => matcher.pattern.test(pathname)).map((matcher) => matcher.source);
+      assert.deepEqual(shadowed, [], `${pathname} must keep its own function file`);
     }
   });
 });

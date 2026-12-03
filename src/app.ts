@@ -193,7 +193,12 @@ export function createApp() {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'camera=(self), geolocation=(), microphone=(self), interest-cohort=()');
+    // Only directives browsers still implement: Chrome logs a DevTools warning
+    // for interest-cohort, attribution-reporting, browsing-topics and the other
+    // retired ad-targeting directives, and a warning in the console of every
+    // page load is noise an operator has to learn to ignore. Camera is off
+    // outright — voice mode records audio and never opens a video stream.
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
     if (req.secure || String(req.headers['x-forwarded-proto'] ?? '').includes('https')) {
       res.setHeader('Strict-Transport-Security', 'max-age=63072000; includeSubDomains; preload');
     }

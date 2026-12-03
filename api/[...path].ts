@@ -54,6 +54,17 @@ type Res = ServerResponse;
  *
  * Matched on a segment boundary, so `/api/models-whatever` is not an engine
  * path even though it starts with `/api/models`.
+ *
+ * ## Nested paths need a rewrite, not just this list
+ *
+ * In a plain `@vercel/node` project a `[...path].ts` function only matches ONE
+ * path segment: `/api/models` reaches this handler, `/api/voice/capabilities`
+ * never does and the platform answers its own 404 before any code runs. Each
+ * family with subpaths therefore has a `:path*` rewrite in `vercel.json` whose
+ * destination is this file (a rewrite preserves `req.url`, so the handler still
+ * self-routes on the caller's path). Adding a family here without adding its
+ * rewrite changes nothing in production; `test/serverless-engine.test.ts`
+ * fails if the two lists drift apart.
  */
 const ENGINE_PREFIXES = [
   // Auth handles its own files for signup/login/me/logout/account, but the
