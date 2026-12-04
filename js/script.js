@@ -5598,6 +5598,10 @@ function applyTheme() {
 
                 bind('btnExportJson', exportAsJson);
                 bind('btnExportMarkdown', exportAsMarkdown);
+                // Account panel shortcut required by the privacy-policy export
+                // instructions. It writes the same JSON archive as the
+                // Data & privacy panel rather than a second, divergent format.
+                bind('btnExportAccountData', exportAsJson);
                 bind('btnClearLocalData', confirmAndClearLocalData);
                 bind('btnSettingsSignOut', function () { doSignOut(false); });
                 bind('btnDeleteAccount', function () { deleteAccount(); });

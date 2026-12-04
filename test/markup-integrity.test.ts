@@ -9,6 +9,7 @@ const read = (rel: string): string => fs.readFileSync(path.join(root, rel), 'utf
 const html = read('index.html');
 const scriptJs = read('js/script.js');
 const authHtml = read('components/auth/signup.html');
+const privacyHtml = read('privacy.html');
 
 /** Every id attribute in a document. */
 function idsOf(source: string): string[] {
@@ -213,5 +214,95 @@ describe('UI polish contracts', () => {
     assert.match(css, /\.assistant-banner\s*\{[^}]*border-color:\s*var\(--border-color\)/);
     assert.match(html, /class="assistant-banner" id="assistantBanner" hidden/);
     assert.match(html, /class="ws-panel ws-filters" id="searchFilters" hidden/);
+  });
+});
+
+describe('Google OAuth legal disclosures', () => {
+  /** The markup between one settings panel and the next section comment. */
+  function settingsPanel(name: string): string {
+    const start = html.indexOf(`class="settings-panel" data-panel="${name}"`);
+    assert.notStrictEqual(start, -1, `missing settings panel: ${name}`);
+    const next = html.indexOf('<!-- ', start + 10);
+    return html.slice(start, next === -1 ? html.length : next);
+  }
+
+  it('links the legal pages visibly on the homepage composer footer', () => {
+    // Google's branding review looks for a privacy link that is visible on the
+    // landing page without opening a modal or signing in.
+    const footer = html.match(/<div class="input-footer">([\s\S]*?)<\/div>/);
+    assert.ok(footer, 'index.html must keep the visible .input-footer disclaimer');
+    assert.match(footer![1]!, /href="\/privacy\.html"/, 'composer footer must link the Privacy Policy');
+    assert.match(footer![1]!, /href="\/terms\.html"/, 'composer footer must link the Terms of Service');
+    assert.match(footer![1]!, /Privacy Policy/, 'the privacy link must have visible text');
+    assert.match(footer![1]!, /Terms of Service/, 'the terms link must have visible text');
+  });
+
+  it('links the legal pages from Data & privacy and About & Legal', () => {
+    const dataPrivacy = settingsPanel('data-privacy');
+    assert.match(dataPrivacy, /href="\/privacy\.html"/);
+    assert.match(dataPrivacy, /href="\/terms\.html"/);
+
+    const aboutLegal = settingsPanel('about-legal');
+    assert.match(aboutLegal, /href="\/privacy\.html"/);
+    assert.match(aboutLegal, /href="\/terms\.html"/);
+    assert.match(aboutLegal, /Semarang, Indonesia/);
+    assert.match(aboutLegal, /jonathanwidsam@gmail\.com/);
+  });
+
+  it('has every required Google OAuth disclosure section', () => {
+    const requiredHeadings = [
+      /Identity &amp; Scope/,
+      /Google User Data Accessed \(Google OAuth \/ Firebase Authentication\)/,
+      /How We Use Google User Data &amp; Account Information/,
+      /Storage, Security &amp; Encryption/,
+      /Data Sharing, AI Model Routing &amp; Google Limited Use Compliance/,
+      /Data Retention, User Controls &amp; Account Deletion/,
+      /Policy Updates &amp; User Notification/,
+      /Contact Information/,
+    ];
+    for (const heading of requiredHeadings) {
+      assert.match(privacyHtml, heading, `privacy.html is missing ${heading}`);
+    }
+  });
+
+  it('names the exact Google OAuth scopes and rules out other Google data', () => {
+    assert.match(privacyHtml, /<code>email<\/code>/);
+    assert.match(privacyHtml, /<code>profile<\/code>/);
+    assert.match(privacyHtml, /<code>openid<\/code>/);
+    assert.match(privacyHtml, /Firebase UID/);
+    assert.match(privacyHtml, /does <strong>not<\/strong> access[\s\S]{0,80}Gmail/);
+    assert.match(privacyHtml, /Google Drive files/);
+    assert.match(privacyHtml, /Google Contacts/);
+    assert.match(privacyHtml, /Google Calendar/);
+  });
+
+  it('documents use, storage, encryption and Limited Use compliance', () => {
+    assert.match(privacyHtml, /Authentication and sessions/);
+    assert.match(privacyHtml, /Cross-device sync/);
+    assert.match(privacyHtml, /Transactional email/);
+    assert.match(privacyHtml, /users\/\{uid\}/);
+    assert.match(privacyHtml, /scrypt/);
+    assert.match(privacyHtml, /SHA-256/);
+    assert.match(privacyHtml, /AES-256-GCM/);
+    assert.match(privacyHtml, /HTTPS\/TLS/);
+    assert.match(privacyHtml, /do not sell, rent, trade/i);
+    assert.match(privacyHtml, /Google\s+API Services User Data Policy/);
+    assert.match(privacyHtml, /Limited Use requirements/);
+    assert.match(privacyHtml, /OpenRouter/);
+    assert.match(privacyHtml, /Vercel/);
+    assert.match(privacyHtml, /Google Cloud \/ Firebase/);
+  });
+
+  it('documents export, account deletion, Google revocation and policy updates', () => {
+    assert.match(privacyHtml, /Settings &rarr; Account &rarr; Export account data/);
+    assert.match(privacyHtml, /Settings &rarr; Account &rarr; Delete account/);
+    assert.match(privacyHtml, /myaccount\.google\.com\/permissions/);
+    assert.match(privacyHtml, /Last Updated/);
+    assert.match(privacyHtml, /in-app notification banner or changelog notice/);
+    assert.match(privacyHtml, /renewed consent/);
+    assert.match(privacyHtml, /jonathanwidsam@gmail\.com/);
+    assert.match(privacyHtml, /Semarang, Indonesia/);
+    assert.match(privacyHtml, /href="\/terms\.html"/);
+    assert.match(privacyHtml, /href="\/"/);
   });
 });

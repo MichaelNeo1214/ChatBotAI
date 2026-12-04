@@ -60,13 +60,22 @@ describe('static file serving', () => {
     assert.match(privacy.headers.get('content-type') ?? '', /text\/html/);
     const privacyBody = await privacy.text();
     assert.match(privacyBody, /<h1>Privacy Policy<\/h1>/);
+    assert.match(privacyBody, /Google OAuth 2\.0 \/ OpenID Connect/);
+    assert.match(privacyBody, /<code>email<\/code>/);
+    assert.match(privacyBody, /<code>profile<\/code>/);
+    assert.match(privacyBody, /<code>openid<\/code>/);
+    assert.match(privacyBody, /Google\s+API Services User Data Policy/);
     assert.match(privacyBody, /AES-256-GCM/);
     assert.match(privacyBody, /OpenRouter/);
-    assert.match(privacyBody, /Supabase/);
     assert.match(privacyBody, /Firebase Authentication/);
+    assert.match(privacyBody, /myaccount\.google\.com\/permissions/);
+    assert.match(privacyBody, /Semarang, Indonesia/);
     assert.match(privacyBody, /jonathanwidsam@gmail\.com/);
     assert.match(privacyBody, /href="\/terms\.html"/);
     assert.match(privacyBody, /href="\/privacy\.html"/);
+    // The app shell has these ids; a legal page rewritten to index.html would
+    // inherit them and silently pass a naive status-only check.
+    assert.doesNotMatch(privacyBody, /id="sidebar"/, 'privacy.html must not be the app shell');
 
     const terms = await browser.get('/terms.html');
     assert.equal(terms.status, 200);
@@ -78,8 +87,12 @@ describe('static file serving', () => {
     assert.match(termsBody, /BYOK API keys/i);
     assert.match(termsBody, /Free tier and rate limits/i);
     assert.match(termsBody, /Service availability/i);
+    assert.match(termsBody, /Google Sign-In/);
     assert.match(termsBody, /jonathanwidsam@gmail\.com/);
+    assert.match(termsBody, /Semarang, Indonesia/);
     assert.match(termsBody, /href="\/privacy\.html"/);
+    assert.match(termsBody, /href="\/"/);
+    assert.doesNotMatch(termsBody, /id="sidebar"/, 'terms.html must not be the app shell');
   });
 
   it('keeps the legal pages compatible with the strict CSP', () => {
@@ -204,6 +217,25 @@ describe('static file serving', () => {
     }
   });
 
+  it('serves the legal pages directly on Vercel, not through the app shell', () => {
+    const vercelPath = path.join(process.cwd(), 'vercel.json');
+    const vercel = JSON.parse(readFileSync(vercelPath, 'utf8')) as {
+      rewrites?: { source: string; destination: string }[];
+      headers?: { source: string }[];
+    };
+
+    for (const legal of ['/privacy.html', '/terms.html']) {
+      const rewrite = (vercel.rewrites ?? []).find(
+        (entry) => entry.source === legal || entry.source === legal.replace('.html', ''),
+      );
+      assert.equal(rewrite, undefined, `${legal} must be served as a static file, not rewritten`);
+      assert.ok(
+        (vercel.headers ?? []).some((entry) => entry.source === legal),
+        `${legal} must have an explicit Vercel header rule`,
+      );
+    }
+  });
+
   it('declares the same client-side rewrites on Vercel', () => {    const vercelPath = path.join(process.cwd(), 'vercel.json');
     const vercel = JSON.parse(readFileSync(vercelPath, 'utf8')) as {
       rewrites?: { source: string; destination: string }[];
@@ -242,7 +274,10 @@ describe('asset manifests', () => {
   function localRefs(html: string, attribute: string): string[] {
     return [...html.matchAll(new RegExp(`${attribute}="([^"]+)"`, 'g'))]
       .map((m) => m[1] ?? '')
+      // Only same-origin paths are files in this repo. Absolute URLs and
+      // non-HTTP schemes such as mailto: or tel: are not local assets.
       .filter((value) => !/^(https?:)?\/\//.test(value) && !value.startsWith('data:'))
+      .filter((value) => !/^[a-z][a-z0-9+.-]*:/i.test(value))
       .map((value) => value.split('?')[0] ?? '')
       .map((value) => value.split('#')[0] ?? '')
       .filter((value) => value !== '');

@@ -388,6 +388,18 @@ button:focus-visible {
   color: var(--text);
 }
 
+.legal-content code,
+td code {
+  padding: 0.08em 0.35em;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  font-size: 0.84em;
+  overflow-wrap: anywhere;
+}
+
 .note {
   margin: 1.1rem 0;
   padding: 0.9rem 1rem;

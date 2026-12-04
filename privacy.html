@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#08080a">
   <title>Privacy Policy — ChatBot AI</title>
-  <meta name="description" content="How ChatBot AI collects, uses, stores and protects your data, including encrypted BYOK keys, conversation sync, uploaded knowledge files and third-party AI routing.">
+  <meta name="description" content="ChatBot AI Privacy Policy: the Google OAuth scopes we access, how Google user data is used, stored, shared and deleted, and the controls available to you.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://chat.michaelap.my.id/privacy.html">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
@@ -38,28 +38,28 @@
       <p class="eyebrow">Legal</p>
       <h1>Privacy Policy</h1>
       <p class="lede">
-        This policy explains what ChatBot AI collects, why we need it, where it is processed and the
-        controls you have. It applies to the web app at
-        <a href="https://chat.michaelap.my.id">chat.michaelap.my.id</a> and to the chat, workspace,
-        knowledge, memory and document features offered through it.
+        This Privacy Policy explains how <strong>ChatBot AI</strong> collects, uses, stores, shares and
+        protects personal data — including the limited Google user data we receive when you sign in with
+        Google — and the controls you have over that data.
       </p>
       <p class="meta">
-        Last updated <time datetime="2026-12-04">4 December 2026</time>
-        &middot; Operated by MAP Digital ID
+        Effective December 2026 &middot; Last updated
+        <time datetime="2026-12-04">4 December 2026</time>
+        &middot; Operated by MAP Digital ID, Semarang, Indonesia
       </p>
 
       <div class="glance" aria-label="Privacy at a glance">
         <div class="glance-card">
+          <strong>Limited Google data</strong>
+          <span>Only your email address, display name, profile picture URL and unique account ID. No Gmail, Drive, Contacts or Calendar access.</span>
+        </div>
+        <div class="glance-card">
           <strong>Encrypted at rest</strong>
-          <span>BYOK API keys are sealed with AES-256-GCM and decrypted only for the turn you request.</span>
+          <span>BYOK AI provider keys are sealed with AES-256-GCM; passwords use scrypt and session/reset tokens use SHA-256 hashing.</span>
         </div>
         <div class="glance-card">
-          <strong>Scoped to your account</strong>
-          <span>Cloud conversations, files and settings are isolated by your user ID, not shared across accounts.</span>
-        </div>
-        <div class="glance-card">
-          <strong>Export or delete</strong>
-          <span>Download your conversations as JSON or Markdown, or permanently delete your account in Settings.</span>
+          <strong>You stay in control</strong>
+          <span>Export your data, delete individual chats, delete your account, or revoke Google access at any time.</span>
         </div>
       </div>
     </div>
@@ -67,137 +67,80 @@
     <nav class="toc" aria-labelledby="toc-title">
       <h2 id="toc-title">Contents</h2>
       <ol>
-        <li><a href="#who-we-are">Who we are</a></li>
-        <li><a href="#data-we-collect">Data we collect</a></li>
-        <li><a href="#how-we-use-data">How we use data</a></li>
-        <li><a href="#ai-routing">AI processing and third parties</a></li>
-        <li><a href="#cookies">Cookies and local storage</a></li>
-        <li><a href="#retention">Retention</a></li>
-        <li><a href="#security">Security</a></li>
-        <li><a href="#your-rights">Your rights</a></li>
-        <li><a href="#transfers">International transfers</a></li>
-        <li><a href="#children">Children</a></li>
-        <li><a href="#changes">Changes to this policy</a></li>
-        <li><a href="#contact">Contact</a></li>
+        <li><a href="#identity-scope">Identity &amp; Scope</a></li>
+        <li><a href="#google-data">Google User Data Accessed</a></li>
+        <li><a href="#google-use">How We Use Google User Data</a></li>
+        <li><a href="#other-data">Other Information We Collect</a></li>
+        <li><a href="#storage-security">Storage, Security &amp; Encryption</a></li>
+        <li><a href="#sharing-limited-use">Sharing, AI Routing &amp; Google Limited Use</a></li>
+        <li><a href="#cookies">Cookies &amp; Local Storage</a></li>
+        <li><a href="#retention-controls">Retention, Controls &amp; Deletion</a></li>
+        <li><a href="#revoke-google">Revoking Google Access</a></li>
+        <li><a href="#international-transfers">International Transfers</a></li>
+        <li><a href="#children">Children &amp; Age Requirements</a></li>
+        <li><a href="#rights">Your Privacy Rights</a></li>
+        <li><a href="#updates">Policy Updates &amp; Notification</a></li>
+        <li><a href="#contact">Contact Information</a></li>
       </ol>
     </nav>
 
     <article class="legal-content">
-      <section id="who-we-are" aria-labelledby="who-we-are-title">
-        <h2 id="who-we-are-title"><span class="section-number">01</span> Who we are</h2>
+      <section id="identity-scope" aria-labelledby="identity-scope-title">
+        <h2 id="identity-scope-title"><span class="section-number">01</span> Identity &amp; Scope</h2>
         <p>
-          ChatBot AI is a product operated by <strong>MAP Digital ID</strong> (&ldquo;MAP Digital ID&rdquo;,
-          &ldquo;we&rdquo;, &ldquo;us&rdquo; or &ldquo;our&rdquo;). For the purposes of applicable data
-          protection law, MAP Digital ID is the controller of the personal data described in this policy.
+          This Privacy Policy governs <strong>ChatBot AI</strong>, the AI assistant and workspace available
+          at <a href="https://chat.michaelap.my.id">https://chat.michaelap.my.id</a>, including its web
+          app, progressive web app, APIs and related features (the &ldquo;Service&rdquo;). The Service is
+          operated by <strong>MAP Digital ID</strong> (&ldquo;MAP Digital ID&rdquo;, &ldquo;we&rdquo;,
+          &ldquo;us&rdquo; or &ldquo;our&rdquo;), Semarang, Indonesia. MAP Digital ID is the controller of
+          the personal data described here.
         </p>
         <p>
-          The service is available at <a href="https://chat.michaelap.my.id">https://chat.michaelap.my.id</a>.
-          Privacy questions, access requests and deletion requests can be sent to
-          <a href="mailto:jonathanwidsam@gmail.com">jonathanwidsam@gmail.com</a>.
+          This Policy applies to data we process when you visit the Service, create an account, sign in
+          with Google, chat with an AI model, upload knowledge files, use memory or canvas features, or
+          contact support. It does not apply to third-party websites, AI providers, or Google services
+          that have their own privacy policies.
+        </p>
+        <p>
+          By using the Service, you acknowledge this Policy. Where the law requires consent, we ask for it
+          separately and you may withdraw it at any time. The effective date of this version is
+          <strong>December 2026</strong>.
         </p>
       </section>
 
-      <section id="data-we-collect" aria-labelledby="data-we-collect-title">
-        <h2 id="data-we-collect-title"><span class="section-number">02</span> Data we collect</h2>
+      <section id="google-data" aria-labelledby="google-data-title">
+        <h2 id="google-data-title"><span class="section-number">02</span> Google User Data Accessed (Google OAuth / Firebase Authentication)</h2>
         <p>
-          We collect the data needed to create your account, deliver the features you use, keep the
-          service secure and bill paid plans. We do not buy personal data from data brokers, and we do
-          not sell your data.
+          You can create or access a ChatBot AI account with Google Sign-In. Authentication is handled
+          through <strong>Google OAuth 2.0 / OpenID Connect</strong> and
+          <strong>Firebase Authentication</strong>. When you choose &ldquo;Continue with Google&rdquo;,
+          Google shows a consent screen listing the scopes below. We request only these scopes:
         </p>
 
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
-                <th scope="col">Category</th>
-                <th scope="col">What it includes</th>
-                <th scope="col">How it reaches us</th>
+                <th scope="col">OAuth scope</th>
+                <th scope="col">Google user data we receive</th>
+                <th scope="col">Why we need it</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>Account and authentication</td>
-                <td>
-                  Email address, display name, account ID, authentication provider, email verification
-                  and password-reset status. If you sign up with email, we store a one-way scrypt hash of
-                  your password — never the password itself. If you sign in with Google through Firebase
-                  Authentication, we receive the account identifiers needed to create and recognise your
-                  ChatBot AI account; we never receive your Google password.
-                </td>
-                <td>You, our sign-up form, Firebase Authentication, or Google Sign-In.</td>
+                <td><code>email</code></td>
+                <td>Your Google account email address and whether Google has verified it.</td>
+                <td>To identify your account, sign you in, prevent duplicate accounts, and send transactional messages such as verification or password-reset emails when you request them.</td>
               </tr>
               <tr>
-                <td>Session and security data</td>
-                <td>
-                  A session cookie identifier (stored on our side as a hash), IP address, browser and
-                  device information, timestamps, and security audit events such as sign-in, sign-out,
-                  failed attempts, multi-factor changes, administrative actions and safety events.
-                </td>
-                <td>Automatically, when you use the service.</td>
+                <td><code>profile</code></td>
+                <td>Your display name, profile picture URL and, if Google provides it, your locale.</td>
+                <td>To create and personalise your ChatBot AI profile and show your name and avatar in the workspace interface.</td>
               </tr>
               <tr>
-                <td>Conversations and messages</td>
-                <td>
-                  Your prompts, the model&rsquo;s replies, conversation titles, attachments, shared links
-                  you create, feedback you submit and related metadata. Signed-in conversations are
-                  synced to your user-scoped cloud storage so they are available across your devices.
-                  Temporary Chats are designed to expire automatically.
-                </td>
-                <td>You, when you chat, upload, share or send feedback.</td>
-              </tr>
-              <tr>
-                <td>Uploaded knowledge files (RAG)</td>
-                <td>
-                  Files you upload to a knowledge base, the text extracted from them, the chunks and
-                  embeddings used for retrieval, file names, sizes, types and processing status. These
-                  files are used to ground answers in sources you chose; they are not added to a public
-                  index.
-                </td>
-                <td>You, when you upload or connect a knowledge source.</td>
-              </tr>
-              <tr>
-                <td>Bring-your-own-key (BYOK) credentials</td>
-                <td>
-                  The provider name, optional base URL, model identifier and encrypted API key you save.
-                  Keys are encrypted at rest with <strong>AES-256-GCM</strong>; the plaintext is used in
-                  memory only to make the request you asked for, and a saved key is never shown back to
-                  you in full. Custom headers are encrypted the same way.
-                </td>
-                <td>You, when you add a provider key in Settings.</td>
-              </tr>
-              <tr>
-                <td>Usage, billing and plan data</td>
-                <td>
-                  Plan, message counts, token usage, rate-limit events and subscription status. Card or
-                  payment details are handled by our payment processor; we do not store full card numbers.
-                </td>
-                <td>Automatically, and from our payment processor.</td>
-              </tr>
-              <tr>
-                <td>Preferences, memory and personalization</td>
-                <td>
-                  Theme, language, model preferences, custom instructions and memory entries. Memory and
-                  personalization are optional and can be disabled; Temporary Chats are excluded from
-                  them unless you explicitly opt in.
-                </td>
-                <td>You, through Settings and the Memory panel.</td>
-              </tr>
-              <tr>
-                <td>Local device storage</td>
-                <td>
-                  Draft messages, interface preferences, cached assets and similar data stored in your
-                  browser&rsquo;s local storage, IndexedDB or service-worker cache. This local copy stays on
-                  your device and can be cleared from Settings or your browser.
-                </td>
-                <td>Automatically, in your browser.</td>
-              </tr>
-              <tr>
-                <td>Communications</td>
-                <td>
-                  Feedback, bug reports, support emails and abuse reports, including the content and any
-                  contact details you include.
-                </td>
-                <td>You.</td>
+                <td><code>openid</code></td>
+                <td>Your unique Google account identifier and the corresponding Firebase UID.</td>
+                <td>To create a stable, unique link between your Google account and your ChatBot AI account, and to keep your sessions and data isolated from other users.</td>
               </tr>
             </tbody>
           </table>
@@ -205,122 +148,241 @@
 
         <div class="note">
           <p>
-            <strong>Please do not submit sensitive data.</strong> Chat prompts may be processed by
-            third-party model providers. Avoid entering government identifiers, financial account
-            numbers, health records, precise location, passwords or other special-category data unless
-            you have the right to share it and accept the risk.
+            <strong>What we do not access.</strong> ChatBot AI does <strong>not</strong> access, read,
+            request or store Gmail messages, Google Drive files, Google Contacts, Google Calendar, Google
+            Photos, YouTube data, Google Workspace content, or any other Google product data. We do not
+            request offline access to Google APIs and we do not use Google user data for advertising.
           </p>
         </div>
+
+        <p>
+          Google and Firebase return an ID token and basic profile information after you consent. We
+          validate the token and use the resulting identifiers to create or link your account. We never
+          receive your Google password. If you do not use Google Sign-In, we do not receive any Google
+          user data about you.
+        </p>
       </section>
 
-      <section id="how-we-use-data" aria-labelledby="how-we-use-data-title">
-        <h2 id="how-we-use-data-title"><span class="section-number">03</span> How we use data</h2>
-        <p>We use personal data to:</p>
+      <section id="google-use" aria-labelledby="google-use-title">
+        <h2 id="google-use-title"><span class="section-number">03</span> How We Use Google User Data &amp; Account Information</h2>
+        <p>We use the Google user data described above, together with the account information you provide, only for the following purposes:</p>
         <ul>
-          <li>create and secure your account, authenticate sessions and recover access;</li>
-          <li>deliver chat turns, knowledge retrieval, memory, canvas documents, image and voice features;</li>
-          <li>sync your conversations and settings across your devices when cloud sync is enabled;</li>
-          <li>enforce free-tier caps, rate limits and fair-use rules, and prevent fraud or abuse;</li>
-          <li>provide support, investigate bugs, and improve reliability and answer quality;</li>
-          <li>process subscriptions and comply with legal, tax and accounting obligations;</li>
-          <li>protect the service, our users and the public from harmful or illegal use.</li>
+          <li><strong>Authentication and sessions:</strong> verifying your Google identity, creating a session, keeping you signed in, and protecting your account from unauthorised access.</li>
+          <li><strong>Profile creation and linking:</strong> creating your ChatBot AI profile, linking it to your Google/Firebase identity, and preventing duplicate or conflicting accounts.</li>
+          <li><strong>Display:</strong> showing your name and profile picture in the sidebar, account menu and other workspace surfaces where your identity is relevant.</li>
+          <li><strong>Cross-device sync:</strong> syncing your user-created conversations, settings, memories, personalization preferences and encrypted BYOK AI provider keys across the devices where you sign in.</li>
+          <li><strong>Transactional email:</strong> sending account verification, password-reset, security-alert and service messages that you request or that are necessary to operate your account.</li>
+          <li><strong>Safety and support:</strong> investigating abuse, fraud, security incidents and support requests, and complying with legal obligations.</li>
         </ul>
         <p>
-          Where data protection law requires a legal basis, we rely on: performance of our contract with
-          you (providing the service); our legitimate interests (security, reliability, abuse prevention
-          and service improvement); your consent (optional memory, personalization, marketing messages
-          where required); and compliance with legal obligations (billing, tax and lawful requests).
-          You can withdraw consent at any time without affecting processing that already took place.
+          We do not use Google user data to build advertising profiles, to sell to data brokers, to
+          determine creditworthiness, or to train generalized AI models. We do not send your Google email
+          address, display name, profile picture or Google/Firebase UID to AI model providers as part of a
+          chat prompt.
         </p>
       </section>
 
-      <section id="ai-routing" aria-labelledby="ai-routing-title">
-        <h2 id="ai-routing-title"><span class="section-number">04</span> AI processing and third parties</h2>
+      <section id="other-data" aria-labelledby="other-data-title">
+        <h2 id="other-data-title"><span class="section-number">04</span> Other Information We Collect</h2>
         <p>
-          ChatBot AI routes each request to a model provider. On the platform free tier, requests are
-          routed through <strong>OpenRouter</strong> to an upstream model provider. If you add your own
-          key (BYOK), the request can go directly to the provider you configured, using your account and
-          your quota.
+          In addition to Google sign-in data, we collect the information needed to provide the features
+          you use:
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Category</th>
+                <th scope="col">What it includes</th>
+                <th scope="col">Source</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Account credentials</td>
+                <td>Email address, display name, account ID, email-verification status and a one-way scrypt hash of your password if you register with email. We never store the plaintext password.</td>
+                <td>You, or Google/Firebase Authentication.</td>
+              </tr>
+              <tr>
+                <td>Conversations and content</td>
+                <td>Prompts, model replies, conversation titles, attachments, shared links, feedback, canvas documents and related metadata.</td>
+                <td>You, when you use the Service.</td>
+              </tr>
+              <tr>
+                <td>Knowledge and RAG uploads</td>
+                <td>Files you add to a knowledge base, extracted text, chunks, embeddings, file names, sizes, types and processing status.</td>
+                <td>You.</td>
+              </tr>
+              <tr>
+                <td>BYOK credentials</td>
+                <td>Provider name, optional base URL, model identifier, encrypted API key and encrypted custom headers. Keys are protected with AES-256-GCM.</td>
+                <td>You, in Settings.</td>
+              </tr>
+              <tr>
+                <td>Settings, memory and personalization</td>
+                <td>Theme, language, model preferences, custom instructions, memory entries and feature toggles. Temporary Chats are excluded from memory unless you opt in.</td>
+                <td>You.</td>
+              </tr>
+              <tr>
+                <td>Security and usage data</td>
+                <td>Hashed session identifiers, IP address, browser/device information, timestamps, rate-limit events and audit events such as sign-in, MFA and administrative actions.</td>
+                <td>Automatically, when you use the Service.</td>
+              </tr>
+              <tr>
+                <td>Billing data</td>
+                <td>Plan, subscription status, message and token counts, and payment-processor references. Full card details are handled by the payment processor, not stored by us.</td>
+                <td>You and our payment processor.</td>
+              </tr>
+              <tr>
+                <td>Local browser data</td>
+                <td>Drafts, preferences, cached assets, IndexedDB records and service-worker caches stored on your device.</td>
+                <td>Automatically, in your browser.</td>
+              </tr>
+              <tr>
+                <td>Communications</td>
+                <td>Support emails, feedback, bug reports and abuse reports, including any contact details you include.</td>
+                <td>You.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          We rely on performance of our contract with you, our legitimate interests in security and
+          reliability, your consent (for optional memory, personalization and marketing where required),
+          and legal obligations (such as billing and tax records).
+        </p>
+      </section>
+
+      <section id="storage-security" aria-labelledby="storage-security-title">
+        <h2 id="storage-security-title"><span class="section-number">05</span> Storage, Security &amp; Encryption</h2>
+        <p>
+          Data is stored in user-isolated application database records and, for account profile and
+          sync documents, in <strong>Google Cloud / Firebase Firestore</strong> under a document path of
+          the form <code>users/{uid}</code>. Firestore security rules restrict each document to the
+          authenticated user who owns that UID, so one account cannot read or write another account&rsquo;s
+          records. Where cloud sync is enabled, user-scoped cloud storage keeps conversations and settings
+          available across devices.
+        </p>
+        <ul>
+          <li><strong>Passwords:</strong> hashed with <code>scrypt</code> and a unique per-password salt. Plaintext passwords are never stored or logged.</li>
+          <li><strong>Sessions and reset tokens:</strong> stored as <code>SHA-256</code> hashes, so a database read does not expose a usable token.</li>
+          <li><strong>BYOK AI provider keys and integration credentials:</strong> encrypted at rest with <strong>AES-256-GCM</strong> and decrypted in memory only for the request you initiate. A saved key is never shown back to you in full.</li>
+          <li><strong>Transport:</strong> HTTPS/TLS for data in transit, with HTTP Strict Transport Security (HSTS) when served over TLS.</li>
+          <li><strong>Access control:</strong> user-scoped queries, least-privilege operator access, rate limits, audit logging and regular backup pruning.</li>
+        </ul>
+        <p>
+          No system is perfectly secure. You are responsible for keeping your Google account, ChatBot AI
+          credentials and BYOK keys confidential. If you believe an account or key is compromised, revoke
+          the key with the provider, sign out of all devices, change your password and contact us at
+          <a href="mailto:jonathanwidsam@gmail.com">jonathanwidsam@gmail.com</a>.
+        </p>
+      </section>
+
+      <section id="sharing-limited-use" aria-labelledby="sharing-limited-use-title">
+        <h2 id="sharing-limited-use-title"><span class="section-number">06</span> Data Sharing, AI Model Routing &amp; Google Limited Use Compliance</h2>
+        <p>
+          <strong>We do not sell, rent, trade or barter Google user data or any other personal data.</strong>
+          We do not use Google user data for advertising, retargeting, data-broker profiling, or any
+          purpose unrelated to the user-facing features described in this Policy.
         </p>
         <p>
-          To generate a reply, we send the provider the prompt, the relevant conversation context, any
-          attachments or retrieved knowledge chunks needed for that turn, and the model settings. The
-          provider processes that data under its own terms and privacy policy. We do not control a
-          provider&rsquo;s retention or training practices, so please review the policy of the provider
-          you use, especially for confidential material.
+          ChatBot AI&rsquo;s use and transfer to any other app of information received from Google APIs
+          will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google
+          API Services User Data Policy</a>, including the <strong>Limited Use requirements</strong>.
+          Accordingly, Google user data is used only to provide or improve the Service&rsquo;s
+          user-facing features, is not transferred to third parties except as necessary to provide those
+          features (or as required by law), and is not used to develop, improve or train generalized
+          artificial intelligence or machine-learning models.
         </p>
 
+        <h3>AI model routing</h3>
+        <p>
+          When you send a chat prompt, the prompt, relevant conversation context, attachments and
+          retrieved knowledge excerpts are routed to the AI model provider selected for that turn —
+          <strong>OpenRouter</strong> for built-in free models, or the <strong>BYOK provider</strong> you
+          configured — solely to generate the response you requested. That provider processes the request
+          under its own terms and privacy policy. Your Google email address, display name, profile picture
+          and Google/Firebase UID are not included in the AI prompt.
+        </p>
+
+        <h3>Infrastructure sub-processors</h3>
         <div class="table-wrap">
           <table>
             <thead>
               <tr>
                 <th scope="col">Recipient</th>
-                <th scope="col">Purpose</th>
+                <th scope="col">Role</th>
                 <th scope="col">Data involved</th>
               </tr>
             </thead>
             <tbody>
               <tr>
+                <td>Google Cloud / Firebase (Authentication and Firestore)</td>
+                <td>Authentication, Google Sign-In, account profile documents and security infrastructure.</td>
+                <td>Google email, display name, profile picture URL, Google/Firebase UID, ID tokens and security metadata.</td>
+              </tr>
+              <tr>
+                <td>Vercel</td>
+                <td>Hosting, serverless functions and technical request delivery.</td>
+                <td>Request metadata, IP address, logs and the content needed to serve the request.</td>
+              </tr>
+              <tr>
                 <td>OpenRouter and upstream model providers</td>
-                <td>Generate AI responses on the platform free tier; route requests to the selected model.</td>
-                <td>Prompts, conversation context, attachments, knowledge excerpts and model settings.</td>
+                <td>Generate AI responses for built-in free models.</td>
+                <td>Prompts, conversation context, attachments, knowledge excerpts and model settings — not Google account data.</td>
               </tr>
               <tr>
                 <td>Your chosen BYOK provider</td>
                 <td>Generate AI responses using your own provider account and key.</td>
-                <td>The same request data, sent directly to the endpoint you configured.</td>
+                <td>The same request content, sent directly to the endpoint you configured.</td>
               </tr>
               <tr>
-                <td>Supabase</td>
-                <td>User-scoped cloud sync and storage for conversations, settings and related records.</td>
-                <td>Account ID, conversation content, settings and sync metadata.</td>
+                <td>User-scoped cloud sync storage (where enabled)</td>
+                <td>Sync conversations, settings, memories and encrypted provider credentials across devices.</td>
+                <td>Account ID and the user content you chose to sync.</td>
               </tr>
               <tr>
-                <td>Firebase Authentication (Google)</td>
-                <td>Sign in with Google and verify the Google account you choose.</td>
-                <td>Google account identifiers, email address and display name.</td>
-              </tr>
-              <tr>
-                <td>Hosting and infrastructure providers</td>
-                <td>Serve the web app, run serverless functions, deliver email and protect the service.</td>
-                <td>Request metadata, logs, IP address and the content needed to serve your request.</td>
-              </tr>
-              <tr>
-                <td>Payment processor</td>
-                <td>Process paid subscriptions and billing.</td>
-                <td>Billing contact and payment method data, handled by the processor.</td>
+                <td>Payment processor and email delivery provider</td>
+                <td>Process subscriptions and deliver transactional email you requested.</td>
+                <td>Billing contact data or your email address, as applicable.</td>
               </tr>
             </tbody>
           </table>
         </div>
 
         <p>
-          We may also disclose data if required by law, to respond to valid legal process, to protect
-          rights and safety, or as part of a merger, acquisition or reorganisation subject to appropriate
-          safeguards. We do not sell personal data or share it for cross-context behavioural advertising.
+          These providers act as technical sub-processors under contracts or terms that limit their use of
+          the data to delivering the service. We may also disclose data if required by law, to respond to
+          valid legal process, to protect the rights and safety of users or the public, or as part of a
+          merger, acquisition or reorganisation subject to appropriate safeguards. We do not share Google
+          user data with advertisers or data brokers.
         </p>
       </section>
 
       <section id="cookies" aria-labelledby="cookies-title">
-        <h2 id="cookies-title"><span class="section-number">05</span> Cookies and local storage</h2>
+        <h2 id="cookies-title"><span class="section-number">07</span> Cookies &amp; Local Storage</h2>
         <p>
-          We use a small number of essential cookies and browser storage mechanisms. The session cookie
-          keeps you signed in and is HTTP-only where possible; local storage and IndexedDB hold drafts,
-          preferences and cached app data; the service worker caches static assets so the app can load
-          quickly and work offline. We do not use advertising cookies or third-party tracking pixels.
+          We use essential cookies and browser storage to operate the Service: a session cookie keeps you
+          signed in; local storage and IndexedDB hold drafts, preferences and cached records; and the
+          service worker caches static assets so the app can load quickly or work offline. These
+          mechanisms are used for functionality and security, not for advertising.
         </p>
         <p>
-          You can clear local data from <strong>Settings &rarr; Data &amp; privacy &rarr; Clear all local
-          data</strong>, or through your browser. Clearing the session cookie signs you out. Blocking
-          essential cookies or storage may prevent sign-in and offline features from working.
+          We do not use third-party advertising cookies, tracking pixels or cross-site behavioural
+          profiling. Google may set its own cookies on <code>accounts.google.com</code> during the
+          sign-in flow; those cookies are controlled by Google and governed by Google&rsquo;s privacy
+          policy. You can clear local data from <strong>Settings &rarr; Data &amp; privacy &rarr; Clear all
+          local data</strong> or through your browser. Blocking essential cookies or storage may prevent
+          sign-in and offline features from working.
         </p>
       </section>
 
-      <section id="retention" aria-labelledby="retention-title">
-        <h2 id="retention-title"><span class="section-number">06</span> Retention</h2>
+      <section id="retention-controls" aria-labelledby="retention-controls-title">
+        <h2 id="retention-controls-title"><span class="section-number">08</span> Data Retention, User Controls &amp; Account Deletion</h2>
         <p>
-          We keep personal data only as long as needed for the purposes above, unless a longer period is
-          required by law. The current retention schedule is:
+          We retain personal data while your account remains active and for as long as needed to provide
+          the Service, comply with legal obligations, resolve disputes and enforce our agreements. The
+          current schedule is:
         </p>
         <div class="table-wrap">
           <table>
@@ -332,6 +394,10 @@
             </thead>
             <tbody>
               <tr>
+                <td>Google account profile data and account records</td>
+                <td>While your account is active; deleted when you delete your account, subject to the backup schedule below.</td>
+              </tr>
+              <tr>
                 <td>Temporary Chat transcripts and attachments</td>
                 <td>24 hours after the last activity by default (the deployment may configure a different period). Excluded from history search, memory and personalization unless you opt in.</td>
               </tr>
@@ -340,8 +406,12 @@
                 <td>Until you delete them or delete your account. Deletion cascades to messages, attachments and shares.</td>
               </tr>
               <tr>
+                <td>Knowledge-base files and derived chunks</td>
+                <td>Until you delete the file or knowledge base, or delete your account.</td>
+              </tr>
+              <tr>
                 <td>Account and security audit logs</td>
-                <td>180 days. Includes sign-in, multi-factor, administrative and safety events; does not contain message text.</td>
+                <td>180 days. Includes sign-in, MFA, administrative and safety events; does not contain message text.</td>
               </tr>
               <tr>
                 <td>Application and error logs</td>
@@ -355,104 +425,124 @@
                 <td>Email outbox</td>
                 <td>30 days for the delivery record (status, attempts and last error).</td>
               </tr>
-              <tr>
-                <td>Deleted accounts</td>
-                <td>Immediate cascade from the live database. Backup copies roll off under the backup policy above.</td>
-              </tr>
             </tbody>
           </table>
         </div>
-      </section>
 
-      <section id="security" aria-labelledby="security-title">
-        <h2 id="security-title"><span class="section-number">07</span> Security</h2>
-        <p>
-          We use technical and organisational measures designed to protect your data, including HTTPS
-          with HSTS when served over TLS, AES-256-GCM encryption for BYOK keys and integration
-          credentials, scrypt password hashing with a per-password salt, hashed session and developer API
-          tokens, user-scoped database access, rate limits and least-privilege access for operators.
-        </p>
-        <p>
-          No method of transmission or storage is completely secure. You are responsible for keeping your
-          account credentials and provider keys confidential. If you believe your account or a key has
-          been compromised, revoke the key with the provider, change your password and contact us at
-          <a href="mailto:jonathanwidsam@gmail.com">jonathanwidsam@gmail.com</a>.
-        </p>
-      </section>
+        <h3>Export your personal data</h3>
+        <ol>
+          <li>Sign in and open <strong>Settings &rarr; Account &rarr; Export account data</strong> (the same export is available under <strong>Settings &rarr; Data &amp; privacy &rarr; Export chat history</strong>).</li>
+          <li>Choose <strong>JSON</strong> for a machine-readable archive or <strong>Markdown</strong> for a readable transcript.</li>
+          <li>The file downloads to your device. It contains the conversations and related data available to your account or browser at that time.</li>
+        </ol>
 
-      <section id="your-rights" aria-labelledby="your-rights-title">
-        <h2 id="your-rights-title"><span class="section-number">08</span> Your rights</h2>
+        <h3>Delete individual chats</h3>
+        <ol>
+          <li>Open the conversation list in the sidebar.</li>
+          <li>Use the conversation&rsquo;s menu and choose <strong>Delete</strong>, or delete messages from within the chat.</li>
+          <li>Deletion removes the conversation and its messages from the active store and cascades to attachments and shares. Backup copies roll off under the schedule above.</li>
+        </ol>
+
+        <h3>Delete your entire account</h3>
+        <ol>
+          <li>Open <strong>Settings &rarr; Account &rarr; Delete account</strong>, or <strong>Settings &rarr; Data &amp; privacy &rarr; Delete account</strong>.</li>
+          <li>Confirm the permanent deletion. This removes your account, Google-linked profile data, conversations, knowledge files, memories, settings and associated cloud records.</li>
+          <li>If you cannot sign in, email <a href="mailto:jonathanwidsam@gmail.com">jonathanwidsam@gmail.com</a> from the address associated with the account and request deletion. We may verify your identity first.</li>
+        </ol>
         <p>
-          Depending on where you live, you may have the right to access, correct, export, delete, restrict
-          or object to the processing of your personal data, and to withdraw consent. You can exercise
-          the main controls directly in the app:
-        </p>
-        <ul>
-          <li>
-            <strong>Export:</strong> <strong>Settings &rarr; Data &amp; privacy &rarr; Export chat
-            history</strong> downloads your conversations as JSON or Markdown.
-          </li>
-          <li>
-            <strong>Delete conversations:</strong> delete individual chats from the conversation list.
-          </li>
-          <li>
-            <strong>Delete account:</strong> <strong>Settings &rarr; Data &amp; privacy &rarr; Delete
-            account</strong> removes your account and associated records, subject to the backup schedule
-            above.
-          </li>
-          <li>
-            <strong>Keys and memory:</strong> remove BYOK keys and memory entries at any time in Settings.
-          </li>
-        </ul>
-        <p>
-          You can also email <a href="mailto:jonathanwidsam@gmail.com">jonathanwidsam@gmail.com</a>. We may
-          ask you to verify your identity before acting on a request. We aim to respond within 30 days,
-          or within the period required by local law. If we cannot fulfil a request, we will explain why.
-          You may also complain to your local data protection authority.
+          Deletion is permanent from the live system. Encrypted backups may retain a copy until they are
+          pruned under the schedule above, and we may retain limited records where the law requires it.
         </p>
       </section>
 
-      <section id="transfers" aria-labelledby="transfers-title">
-        <h2 id="transfers-title"><span class="section-number">09</span> International transfers</h2>
+      <section id="revoke-google" aria-labelledby="revoke-google-title">
+        <h2 id="revoke-google-title"><span class="section-number">09</span> Revoking Google Access &amp; Disconnecting the App</h2>
         <p>
-          We and our processors may store or process data in countries other than the one where you live,
-          including where our hosting, authentication, sync and AI providers operate. Where required, we
-          use appropriate safeguards such as standard contractual clauses or an equivalent lawful transfer
-          mechanism, and we limit transfers to what is necessary to provide the service.
+          You can revoke ChatBot AI&rsquo;s access to your Google account at any time, independently of
+          this Service:
+        </p>
+        <ol>
+          <li>Open <a href="https://myaccount.google.com/permissions">Google Account Permissions</a> (<code>https://myaccount.google.com/permissions</code>).</li>
+          <li>Find <strong>ChatBot AI</strong> in the list of third-party apps with account access.</li>
+          <li>Select it and choose <strong>Remove access</strong> / <strong>Delete all connections you have with ChatBot AI</strong>.</li>
+        </ol>
+        <p>
+          Revoking access prevents future Google sign-in authorisation and stops any new access to your
+          Google user data. It does not automatically delete the ChatBot AI account or data already
+          stored; to remove that data, use the account-deletion steps above. You can also sign out of the
+          Service from <strong>Settings &rarr; Data &amp; privacy &rarr; Sign out</strong> or
+          <strong>Settings &rarr; Account &rarr; Sign out of all devices</strong>.
+        </p>
+      </section>
+
+      <section id="international-transfers" aria-labelledby="international-transfers-title">
+        <h2 id="international-transfers-title"><span class="section-number">10</span> International Data Transfers</h2>
+        <p>
+          We and our processors may store or process data in countries other than Indonesia, including
+          where Google Cloud / Firebase, Vercel and AI providers operate. Where required, we use
+          appropriate safeguards such as standard contractual clauses or an equivalent lawful transfer
+          mechanism, and we limit transfers to what is necessary to provide the Service. You can contact
+          us for more information about the safeguards used for your data.
         </p>
       </section>
 
       <section id="children" aria-labelledby="children-title">
-        <h2 id="children-title"><span class="section-number">10</span> Children</h2>
+        <h2 id="children-title"><span class="section-number">11</span> Children &amp; Age Requirements</h2>
         <p>
-          The service is not directed to children under 13, and you must not create an account if you are
-          under 13. If you are below the age of digital consent in your country, you may use the service
+          The Service is not directed to children under 13, and you must not create an account if you are
+          under 13. If you are below the age of digital consent in your country, you may use the Service
           only with the involvement and consent of a parent or guardian. If we learn that a child has
-          provided personal data in violation of this policy, we will take reasonable steps to delete it.
+          provided personal data in violation of this Policy, we will take reasonable steps to delete it.
+          Parents or guardians can contact us at
+          <a href="mailto:jonathanwidsam@gmail.com">jonathanwidsam@gmail.com</a>.
         </p>
       </section>
 
-      <section id="changes" aria-labelledby="changes-title">
-        <h2 id="changes-title"><span class="section-number">11</span> Changes to this policy</h2>
+      <section id="rights" aria-labelledby="rights-title">
+        <h2 id="rights-title"><span class="section-number">12</span> Your Privacy Rights &amp; Complaints</h2>
         <p>
-          We may update this policy to reflect changes to the service, our practices or the law. The
-          &ldquo;Last updated&rdquo; date at the top shows when the current version took effect. If a
-          change is material, we will provide a prominent notice in the app or by email before it takes
-          effect. Continuing to use the service after the effective date means you accept the updated
-          policy.
+          Depending on where you live, you may have the right to access, correct, export, delete, restrict
+          or object to the processing of your personal data, and to withdraw consent. You can exercise
+          the main controls directly in the app using the steps in section 08, or by emailing
+          <a href="mailto:jonathanwidsam@gmail.com">jonathanwidsam@gmail.com</a>.
+        </p>
+        <p>
+          We may ask you to verify your identity before acting on a request. We aim to respond within 30
+          days, or within the period required by local law. If we cannot fulfil a request, we will explain
+          why. You may also lodge a complaint with your local data protection authority, including the
+          competent authority in Indonesia under applicable personal data protection law.
+        </p>
+      </section>
+
+      <section id="updates" aria-labelledby="updates-title">
+        <h2 id="updates-title"><span class="section-number">13</span> Policy Updates &amp; User Notification</h2>
+        <p>
+          We may update this Privacy Policy to reflect changes to the Service, our data practices, Google
+          API requirements or the law. The <strong>Last Updated</strong> date at the top of this page shows
+          when the current version took effect.
+        </p>
+        <p>
+          If we change how ChatBot AI accesses, uses, stores or shares Google user data, we will update
+          the Last Updated date on this page, display an in-app notification banner or changelog notice
+          before the change takes effect, and obtain renewed consent where the law or Google&rsquo;s
+          policies require it. If you do not agree with a material change, you may stop using the Service
+          and delete your account before the change takes effect.
         </p>
       </section>
 
       <section id="contact" aria-labelledby="contact-title">
-        <h2 id="contact-title"><span class="section-number">12</span> Contact</h2>
+        <h2 id="contact-title"><span class="section-number">14</span> Contact Information</h2>
         <p>
-          For privacy questions, data requests, security reports or complaints, contact the operator:
+          For privacy questions, data access or deletion requests, Google user data inquiries, security
+          reports or complaints, contact the operator:
         </p>
         <div class="contact-card">
           <div>
             <strong>MAP Digital ID — ChatBot AI</strong>
             <p>Email: <a href="mailto:jonathanwidsam@gmail.com">jonathanwidsam@gmail.com</a></p>
+            <p>Location: Semarang, Indonesia</p>
             <p>Service: <a href="https://chat.michaelap.my.id">chat.michaelap.my.id</a></p>
+            <p>Terms: <a href="/terms.html">Terms of Service</a> &middot; Home: <a href="/">ChatBot AI</a></p>
           </div>
           <a class="button" href="mailto:jonathanwidsam@gmail.com">Email us</a>
         </div>
@@ -462,7 +552,7 @@
 
   <footer class="legal-footer">
     <div class="legal-footer-inner">
-      <p>&copy; 2026 MAP Digital ID. ChatBot AI.</p>
+      <p>&copy; 2026 MAP Digital ID. ChatBot AI. Semarang, Indonesia.</p>
       <nav aria-label="Footer links">
         <a href="/privacy.html">Privacy Policy</a>
         <a href="/terms.html">Terms of Service</a>

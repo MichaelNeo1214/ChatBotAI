@@ -611,7 +611,7 @@
         </div>
     </div>
 </div>
-            <div class="input-footer">ChatBot AI can make mistakes. Check important info.</div>
+            <div class="input-footer">ChatBot AI can make mistakes. Check important info. · <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Service</a></div>
         </div>
     </main>
 
@@ -1180,6 +1180,7 @@
                     <li class="settings-menu-item" data-title="Integrations" data-panel="integrations"><i class="fa-solid fa-plug"></i> Integrations</li>
                     <li class="settings-menu-item" data-title="Subscription &amp; Usage" data-panel="subscription"><i class="fa-solid fa-credit-card"></i> Subscription &amp; Usage</li>
                     <li class="settings-menu-item" data-title="Help &amp; Feedback" data-panel="help-feedback"><i class="fa-regular fa-circle-question"></i> Help &amp; Feedback</li>
+                    <li class="settings-menu-item" data-title="About / Legal" data-panel="about-legal"><i class="fa-solid fa-scale-balanced"></i> About / Legal</li>
                     <li class="settings-menu-item" data-title="Usage" data-panel="usage"><i class="fa-solid fa-chart-simple"></i> Usage</li>
                     <li class="settings-menu-item" data-title="Analytics" data-panel="analytics"><i class="fa-solid fa-chart-line"></i> Analytics</li>
                     <li class="settings-menu-item" data-title="Safety" data-panel="safety"><i class="fa-solid fa-shield-halved"></i> Safety</li>
@@ -2044,6 +2045,10 @@
       <div class="setting-desc" id="mfaMessage" hidden></div>
 
       <div class="setting-row">
+        <span class="setting-label">Export account data</span>
+        <button class="btn" id="btnExportAccountData" type="button">Export JSON</button>
+      </div>
+      <div class="setting-row">
         <span class="setting-label">Sign out of all devices</span>
         <button class="btn" id="btnSignOutAll" type="button">Sign out everywhere</button>
       </div>
@@ -2051,6 +2056,37 @@
         <span class="setting-label">Delete account</span>
         <button class="btn danger" id="btnDeleteAccountPrivacy" type="button">Delete account</button>
         </div>
+    </div>
+
+    <!-- ABOUT & LEGAL -->
+    <div class="settings-panel" data-panel="about-legal">
+      <h2>About / Legal</h2>
+      <div class="setting-desc settings-intro">
+        ChatBot AI is an AI assistant workspace operated by MAP Digital ID, Semarang, Indonesia.
+        These policies explain how the service handles your data and the rules that apply when you use it.
+      </div>
+
+      <h3 class="settings-subhead">Policies</h3>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Privacy Policy</div>
+          <div class="setting-desc">What we collect, including limited Google Sign-In data, how it is stored and how to delete it.</div>
+        </div>
+        <a class="btn legal-link" href="/privacy.html">Open Privacy Policy</a>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Terms of Service</div>
+          <div class="setting-desc">Acceptable use, AI output disclaimers, BYOK responsibilities, free-tier limits and availability.</div>
+        </div>
+        <a class="btn legal-link" href="/terms.html">Open Terms of Service</a>
+      </div>
+
+      <h3 class="settings-subhead">Contact</h3>
+      <div class="setting-desc">
+        MAP Digital ID &middot; Semarang, Indonesia &middot;
+        <a href="mailto:jonathanwidsam@gmail.com">jonathanwidsam@gmail.com</a>
+      </div>
     </div>
     </div>
 
