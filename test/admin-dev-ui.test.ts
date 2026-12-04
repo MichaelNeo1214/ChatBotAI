@@ -122,7 +122,7 @@ describe('static asset wiring', () => {
   });
 
   test('the service worker precaches both scripts under a new cache version', () => {
-    has(sw, /const CACHE_NAME = 'chatbotai-static-v21'/, 'cache version');
+    has(sw, /const CACHE_NAME = 'chatbotai-static-v22'/, 'cache version');
     has(sw, /'\/js\/admin\.js'/, 'admin.js precache');
     has(sw, /'\/js\/developer-api\.js'/, 'developer-api.js precache');
   });

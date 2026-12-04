@@ -371,6 +371,11 @@ export const STATIC_FILES: readonly string[] = [
   'robots.txt',
   'sw.js',
   'favicon.ico',
+  // Public legal pages. They are linked from the sign-in screen and from
+  // Settings, so they must resolve without a session (OAuth branding review
+  // fetches them before anyone signs in).
+  'privacy.html',
+  'terms.html',
 ];
 
 export const isProduction = config.env === 'production';

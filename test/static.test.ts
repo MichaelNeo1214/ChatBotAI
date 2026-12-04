@@ -38,10 +38,65 @@ describe('static file serving', () => {
     assert.equal(shell.status, 200);
     assert.match(shell.headers.get('content-type') ?? '', /text\/html/);
 
-    for (const asset of ['/manifest.json', '/robots.txt', '/sw.js', '/css/style.css', '/js/script.js']) {
+    for (const asset of [
+      '/manifest.json',
+      '/robots.txt',
+      '/sw.js',
+      '/css/style.css',
+      '/js/script.js',
+      '/privacy.html',
+      '/terms.html',
+    ]) {
       const response = await browser.get(asset);
       assert.equal(response.status, 200, `${asset} should be served`);
     }
+  });
+
+  it('serves the legal pages publicly, with no session and no auth redirect', async () => {
+    // OAuth branding review fetches both URLs before anyone signs in. A login
+    // redirect here fails the review even though the pages exist on disk.
+    const privacy = await browser.get('/privacy.html');
+    assert.equal(privacy.status, 200);
+    assert.match(privacy.headers.get('content-type') ?? '', /text\/html/);
+    const privacyBody = await privacy.text();
+    assert.match(privacyBody, /<h1>Privacy Policy<\/h1>/);
+    assert.match(privacyBody, /AES-256-GCM/);
+    assert.match(privacyBody, /OpenRouter/);
+    assert.match(privacyBody, /Supabase/);
+    assert.match(privacyBody, /Firebase Authentication/);
+    assert.match(privacyBody, /jonathanwidsam@gmail\.com/);
+    assert.match(privacyBody, /href="\/terms\.html"/);
+    assert.match(privacyBody, /href="\/privacy\.html"/);
+
+    const terms = await browser.get('/terms.html');
+    assert.equal(terms.status, 200);
+    assert.match(terms.headers.get('content-type') ?? '', /text\/html/);
+    const termsBody = await terms.text();
+    assert.match(termsBody, /<h1>Terms of Service<\/h1>/);
+    assert.match(termsBody, /Acceptable use/i);
+    assert.match(termsBody, /AI output disclaimer/i);
+    assert.match(termsBody, /BYOK API keys/i);
+    assert.match(termsBody, /Free tier and rate limits/i);
+    assert.match(termsBody, /Service availability/i);
+    assert.match(termsBody, /jonathanwidsam@gmail\.com/);
+    assert.match(termsBody, /href="\/privacy\.html"/);
+  });
+
+  it('keeps the legal pages compatible with the strict CSP', () => {
+    // The app CSP is style-src 'self' with no unsafe-inline for <style> blocks.
+    // Legal pages therefore load one external stylesheet and contain no script
+    // or inline presentation that the policy would silently block.
+    for (const file of ['privacy.html', 'terms.html']) {
+      const page = readFileSync(path.join(process.cwd(), file), 'utf8');
+      assert.doesNotMatch(page, /<script\b/i, `${file} must not need script-src`);
+      assert.doesNotMatch(page, /<style\b/i, `${file} must not need an inline style block`);
+      assert.doesNotMatch(page, /\sstyle="/i, `${file} must not rely on inline style attributes`);
+      assert.match(page, /href="css\/legal\.css"/, `${file} must load the shared legal stylesheet`);
+    }
+    assert.ok(
+      existsSync(path.join(process.cwd(), 'css', 'legal.css')),
+      'css/legal.css must exist for the legal pages',
+    );
   });
 
   it('does not serve the SQLite database', async (t) => {
@@ -224,6 +279,20 @@ describe('asset manifests', () => {
         `sw.js precaches "${ref}", which does not exist`,
       );
     }
+  });
+
+  it('links and precaches the legal pages everywhere they are offered', () => {
+    const auth = read('components/auth/js/script.js');
+    assert.match(auth, /href="\/terms\.html"/, 'sign-in screen must link to /terms.html');
+    assert.match(auth, /href="\/privacy\.html"/, 'sign-in screen must link to /privacy.html');
+
+    const html = read('index.html');
+    assert.match(html, /href="\/privacy\.html"/, 'settings must link to /privacy.html');
+    assert.match(html, /href="\/terms\.html"/, 'settings must link to /terms.html');
+
+    const sw = read('sw.js');
+    assert.match(sw, /'\/privacy\.html'/, 'sw.js must precache privacy.html');
+    assert.match(sw, /'\/terms\.html'/, 'sw.js must precache terms.html');
   });
 
   it('the service worker serves a newer cache name than before', () => {

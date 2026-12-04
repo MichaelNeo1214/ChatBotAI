@@ -2637,6 +2637,7 @@
   transition:border-color .2s ease, background .2s ease;
 }
 .btn:hover{ border-color:#55555c; }
+.btn.legal-link{ display:inline-flex; align-items:center; text-decoration:none; }
 .btn.primary{ background:#4a9eff; border-color:#4a9eff; color:#fff; }
 .btn.primary:hover{ background:#3a8eef; }
 .btn.danger{ background:transparent; border-color:#5a2c2c; color:#ff6b6b; }

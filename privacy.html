@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#08080a">
+  <title>Privacy Policy — ChatBot AI</title>
+  <meta name="description" content="How ChatBot AI collects, uses, stores and protects your data, including encrypted BYOK keys, conversation sync, uploaded knowledge files and third-party AI routing.">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://chat.michaelap.my.id/privacy.html">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/legal.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="legal-header">
+    <div class="legal-header-inner">
+      <a class="brand" href="/" aria-label="ChatBot AI home">
+        <span class="brand-mark" aria-hidden="true">CB</span>
+        <span class="brand-text">
+          <span class="brand-name">ChatBot AI</span>
+          <span class="brand-tagline">by MAP Digital ID</span>
+        </span>
+      </a>
+      <nav class="legal-nav" aria-label="Legal and app links">
+        <a href="/privacy.html" aria-current="page">Privacy</a>
+        <a href="/terms.html">Terms</a>
+        <a href="/">Open app</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="legal-shell">
+    <div class="legal-hero">
+      <p class="eyebrow">Legal</p>
+      <h1>Privacy Policy</h1>
+      <p class="lede">
+        This policy explains what ChatBot AI collects, why we need it, where it is processed and the
+        controls you have. It applies to the web app at
+        <a href="https://chat.michaelap.my.id">chat.michaelap.my.id</a> and to the chat, workspace,
+        knowledge, memory and document features offered through it.
+      </p>
+      <p class="meta">
+        Last updated <time datetime="2026-12-04">4 December 2026</time>
+        &middot; Operated by MAP Digital ID
+      </p>
+
+      <div class="glance" aria-label="Privacy at a glance">
+        <div class="glance-card">
+          <strong>Encrypted at rest</strong>
+          <span>BYOK API keys are sealed with AES-256-GCM and decrypted only for the turn you request.</span>
+        </div>
+        <div class="glance-card">
+          <strong>Scoped to your account</strong>
+          <span>Cloud conversations, files and settings are isolated by your user ID, not shared across accounts.</span>
+        </div>
+        <div class="glance-card">
+          <strong>Export or delete</strong>
+          <span>Download your conversations as JSON or Markdown, or permanently delete your account in Settings.</span>
+        </div>
+      </div>
+    </div>
+
+    <nav class="toc" aria-labelledby="toc-title">
+      <h2 id="toc-title">Contents</h2>
+      <ol>
+        <li><a href="#who-we-are">Who we are</a></li>
+        <li><a href="#data-we-collect">Data we collect</a></li>
+        <li><a href="#how-we-use-data">How we use data</a></li>
+        <li><a href="#ai-routing">AI processing and third parties</a></li>
+        <li><a href="#cookies">Cookies and local storage</a></li>
+        <li><a href="#retention">Retention</a></li>
+        <li><a href="#security">Security</a></li>
+        <li><a href="#your-rights">Your rights</a></li>
+        <li><a href="#transfers">International transfers</a></li>
+        <li><a href="#children">Children</a></li>
+        <li><a href="#changes">Changes to this policy</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ol>
+    </nav>
+
+    <article class="legal-content">
+      <section id="who-we-are" aria-labelledby="who-we-are-title">
+        <h2 id="who-we-are-title"><span class="section-number">01</span> Who we are</h2>
+        <p>
+          ChatBot AI is a product operated by <strong>MAP Digital ID</strong> (&ldquo;MAP Digital ID&rdquo;,
+          &ldquo;we&rdquo;, &ldquo;us&rdquo; or &ldquo;our&rdquo;). For the purposes of applicable data
+          protection law, MAP Digital ID is the controller of the personal data described in this policy.
+        </p>
+        <p>
+          The service is available at <a href="https://chat.michaelap.my.id">https://chat.michaelap.my.id</a>.
+          Privacy questions, access requests and deletion requests can be sent to
+          <a href="mailto:jonathanwidsam@gmail.com">jonathanwidsam@gmail.com</a>.
+        </p>
+      </section>
+
+      <section id="data-we-collect" aria-labelledby="data-we-collect-title">
+        <h2 id="data-we-collect-title"><span class="section-number">02</span> Data we collect</h2>
+        <p>
+          We collect the data needed to create your account, deliver the features you use, keep the
+          service secure and bill paid plans. We do not buy personal data from data brokers, and we do
+          not sell your data.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Category</th>
+                <th scope="col">What it includes</th>
+                <th scope="col">How it reaches us</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Account and authentication</td>
+                <td>
+                  Email address, display name, account ID, authentication provider, email verification
+                  and password-reset status. If you sign up with email, we store a one-way scrypt hash of
+                  your password — never the password itself. If you sign in with Google through Firebase
+                  Authentication, we receive the account identifiers needed to create and recognise your
+                  ChatBot AI account; we never receive your Google password.
+                </td>
+                <td>You, our sign-up form, Firebase Authentication, or Google Sign-In.</td>
+              </tr>
+              <tr>
+                <td>Session and security data</td>
+                <td>
+                  A session cookie identifier (stored on our side as a hash), IP address, browser and
+                  device information, timestamps, and security audit events such as sign-in, sign-out,
+                  failed attempts, multi-factor changes, administrative actions and safety events.
+                </td>
+                <td>Automatically, when you use the service.</td>
+              </tr>
+              <tr>
+                <td>Conversations and messages</td>
+                <td>
+                  Your prompts, the model&rsquo;s replies, conversation titles, attachments, shared links
+                  you create, feedback you submit and related metadata. Signed-in conversations are
+                  synced to your user-scoped cloud storage so they are available across your devices.
+                  Temporary Chats are designed to expire automatically.
+                </td>
+                <td>You, when you chat, upload, share or send feedback.</td>
+              </tr>
+              <tr>
+                <td>Uploaded knowledge files (RAG)</td>
+                <td>
+                  Files you upload to a knowledge base, the text extracted from them, the chunks and
+                  embeddings used for retrieval, file names, sizes, types and processing status. These
+                  files are used to ground answers in sources you chose; they are not added to a public
+                  index.
+                </td>
+                <td>You, when you upload or connect a knowledge source.</td>
+              </tr>
+              <tr>
+                <td>Bring-your-own-key (BYOK) credentials</td>
+                <td>
+                  The provider name, optional base URL, model identifier and encrypted API key you save.
+                  Keys are encrypted at rest with <strong>AES-256-GCM</strong>; the plaintext is used in
+                  memory only to make the request you asked for, and a saved key is never shown back to
+                  you in full. Custom headers are encrypted the same way.
+                </td>
+                <td>You, when you add a provider key in Settings.</td>
+              </tr>
+              <tr>
+                <td>Usage, billing and plan data</td>
+                <td>
+                  Plan, message counts, token usage, rate-limit events and subscription status. Card or
+                  payment details are handled by our payment processor; we do not store full card numbers.
+                </td>
+                <td>Automatically, and from our payment processor.</td>
+              </tr>
+              <tr>
+                <td>Preferences, memory and personalization</td>
+                <td>
+                  Theme, language, model preferences, custom instructions and memory entries. Memory and
+                  personalization are optional and can be disabled; Temporary Chats are excluded from
+                  them unless you explicitly opt in.
+                </td>
+                <td>You, through Settings and the Memory panel.</td>
+              </tr>
+              <tr>
+                <td>Local device storage</td>
+                <td>
+                  Draft messages, interface preferences, cached assets and similar data stored in your
+                  browser&rsquo;s local storage, IndexedDB or service-worker cache. This local copy stays on
+                  your device and can be cleared from Settings or your browser.
+                </td>
+                <td>Automatically, in your browser.</td>
+              </tr>
+              <tr>
+                <td>Communications</td>
+                <td>
+                  Feedback, bug reports, support emails and abuse reports, including the content and any
+                  contact details you include.
+                </td>
+                <td>You.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="note">
+          <p>
+            <strong>Please do not submit sensitive data.</strong> Chat prompts may be processed by
+            third-party model providers. Avoid entering government identifiers, financial account
+            numbers, health records, precise location, passwords or other special-category data unless
+            you have the right to share it and accept the risk.
+          </p>
+        </div>
+      </section>
+
+      <section id="how-we-use-data" aria-labelledby="how-we-use-data-title">
+        <h2 id="how-we-use-data-title"><span class="section-number">03</span> How we use data</h2>
+        <p>We use personal data to:</p>
+        <ul>
+          <li>create and secure your account, authenticate sessions and recover access;</li>
+          <li>deliver chat turns, knowledge retrieval, memory, canvas documents, image and voice features;</li>
+          <li>sync your conversations and settings across your devices when cloud sync is enabled;</li>
+          <li>enforce free-tier caps, rate limits and fair-use rules, and prevent fraud or abuse;</li>
+          <li>provide support, investigate bugs, and improve reliability and answer quality;</li>
+          <li>process subscriptions and comply with legal, tax and accounting obligations;</li>
+          <li>protect the service, our users and the public from harmful or illegal use.</li>
+        </ul>
+        <p>
+          Where data protection law requires a legal basis, we rely on: performance of our contract with
+          you (providing the service); our legitimate interests (security, reliability, abuse prevention
+          and service improvement); your consent (optional memory, personalization, marketing messages
+          where required); and compliance with legal obligations (billing, tax and lawful requests).
+          You can withdraw consent at any time without affecting processing that already took place.
+        </p>
+      </section>
+
+      <section id="ai-routing" aria-labelledby="ai-routing-title">
+        <h2 id="ai-routing-title"><span class="section-number">04</span> AI processing and third parties</h2>
+        <p>
+          ChatBot AI routes each request to a model provider. On the platform free tier, requests are
+          routed through <strong>OpenRouter</strong> to an upstream model provider. If you add your own
+          key (BYOK), the request can go directly to the provider you configured, using your account and
+          your quota.
+        </p>
+        <p>
+          To generate a reply, we send the provider the prompt, the relevant conversation context, any
+          attachments or retrieved knowledge chunks needed for that turn, and the model settings. The
+          provider processes that data under its own terms and privacy policy. We do not control a
+          provider&rsquo;s retention or training practices, so please review the policy of the provider
+          you use, especially for confidential material.
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Recipient</th>
+                <th scope="col">Purpose</th>
+                <th scope="col">Data involved</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>OpenRouter and upstream model providers</td>
+                <td>Generate AI responses on the platform free tier; route requests to the selected model.</td>
+                <td>Prompts, conversation context, attachments, knowledge excerpts and model settings.</td>
+              </tr>
+              <tr>
+                <td>Your chosen BYOK provider</td>
+                <td>Generate AI responses using your own provider account and key.</td>
+                <td>The same request data, sent directly to the endpoint you configured.</td>
+              </tr>
+              <tr>
+                <td>Supabase</td>
+                <td>User-scoped cloud sync and storage for conversations, settings and related records.</td>
+                <td>Account ID, conversation content, settings and sync metadata.</td>
+              </tr>
+              <tr>
+                <td>Firebase Authentication (Google)</td>
+                <td>Sign in with Google and verify the Google account you choose.</td>
+                <td>Google account identifiers, email address and display name.</td>
+              </tr>
+              <tr>
+                <td>Hosting and infrastructure providers</td>
+                <td>Serve the web app, run serverless functions, deliver email and protect the service.</td>
+                <td>Request metadata, logs, IP address and the content needed to serve your request.</td>
+              </tr>
+              <tr>
+                <td>Payment processor</td>
+                <td>Process paid subscriptions and billing.</td>
+                <td>Billing contact and payment method data, handled by the processor.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          We may also disclose data if required by law, to respond to valid legal process, to protect
+          rights and safety, or as part of a merger, acquisition or reorganisation subject to appropriate
+          safeguards. We do not sell personal data or share it for cross-context behavioural advertising.
+        </p>
+      </section>
+
+      <section id="cookies" aria-labelledby="cookies-title">
+        <h2 id="cookies-title"><span class="section-number">05</span> Cookies and local storage</h2>
+        <p>
+          We use a small number of essential cookies and browser storage mechanisms. The session cookie
+          keeps you signed in and is HTTP-only where possible; local storage and IndexedDB hold drafts,
+          preferences and cached app data; the service worker caches static assets so the app can load
+          quickly and work offline. We do not use advertising cookies or third-party tracking pixels.
+        </p>
+        <p>
+          You can clear local data from <strong>Settings &rarr; Data &amp; privacy &rarr; Clear all local
+          data</strong>, or through your browser. Clearing the session cookie signs you out. Blocking
+          essential cookies or storage may prevent sign-in and offline features from working.
+        </p>
+      </section>
+
+      <section id="retention" aria-labelledby="retention-title">
+        <h2 id="retention-title"><span class="section-number">06</span> Retention</h2>
+        <p>
+          We keep personal data only as long as needed for the purposes above, unless a longer period is
+          required by law. The current retention schedule is:
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Data</th>
+                <th scope="col">Retention</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Temporary Chat transcripts and attachments</td>
+                <td>24 hours after the last activity by default (the deployment may configure a different period). Excluded from history search, memory and personalization unless you opt in.</td>
+              </tr>
+              <tr>
+                <td>Regular conversations and messages</td>
+                <td>Until you delete them or delete your account. Deletion cascades to messages, attachments and shares.</td>
+              </tr>
+              <tr>
+                <td>Account and security audit logs</td>
+                <td>180 days. Includes sign-in, multi-factor, administrative and safety events; does not contain message text.</td>
+              </tr>
+              <tr>
+                <td>Application and error logs</td>
+                <td>A bounded ring of the 2,000 most recent rows. API keys and passwords are scrubbed before writing.</td>
+              </tr>
+              <tr>
+                <td>Database backups</td>
+                <td>The seven most recent backups. Older backups are pruned automatically; a backup taken before deletion may still contain the data until it is pruned.</td>
+              </tr>
+              <tr>
+                <td>Email outbox</td>
+                <td>30 days for the delivery record (status, attempts and last error).</td>
+              </tr>
+              <tr>
+                <td>Deleted accounts</td>
+                <td>Immediate cascade from the live database. Backup copies roll off under the backup policy above.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="security" aria-labelledby="security-title">
+        <h2 id="security-title"><span class="section-number">07</span> Security</h2>
+        <p>
+          We use technical and organisational measures designed to protect your data, including HTTPS
+          with HSTS when served over TLS, AES-256-GCM encryption for BYOK keys and integration
+          credentials, scrypt password hashing with a per-password salt, hashed session and developer API
+          tokens, user-scoped database access, rate limits and least-privilege access for operators.
+        </p>
+        <p>
+          No method of transmission or storage is completely secure. You are responsible for keeping your
+          account credentials and provider keys confidential. If you believe your account or a key has
+          been compromised, revoke the key with the provider, change your password and contact us at
+          <a href="mailto:jonathanwidsam@gmail.com">jonathanwidsam@gmail.com</a>.
+        </p>
+      </section>
+
+      <section id="your-rights" aria-labelledby="your-rights-title">
+        <h2 id="your-rights-title"><span class="section-number">08</span> Your rights</h2>
+        <p>
+          Depending on where you live, you may have the right to access, correct, export, delete, restrict
+          or object to the processing of your personal data, and to withdraw consent. You can exercise
+          the main controls directly in the app:
+        </p>
+        <ul>
+          <li>
+            <strong>Export:</strong> <strong>Settings &rarr; Data &amp; privacy &rarr; Export chat
+            history</strong> downloads your conversations as JSON or Markdown.
+          </li>
+          <li>
+            <strong>Delete conversations:</strong> delete individual chats from the conversation list.
+          </li>
+          <li>
+            <strong>Delete account:</strong> <strong>Settings &rarr; Data &amp; privacy &rarr; Delete
+            account</strong> removes your account and associated records, subject to the backup schedule
+            above.
+          </li>
+          <li>
+            <strong>Keys and memory:</strong> remove BYOK keys and memory entries at any time in Settings.
+          </li>
+        </ul>
+        <p>
+          You can also email <a href="mailto:jonathanwidsam@gmail.com">jonathanwidsam@gmail.com</a>. We may
+          ask you to verify your identity before acting on a request. We aim to respond within 30 days,
+          or within the period required by local law. If we cannot fulfil a request, we will explain why.
+          You may also complain to your local data protection authority.
+        </p>
+      </section>
+
+      <section id="transfers" aria-labelledby="transfers-title">
+        <h2 id="transfers-title"><span class="section-number">09</span> International transfers</h2>
+        <p>
+          We and our processors may store or process data in countries other than the one where you live,
+          including where our hosting, authentication, sync and AI providers operate. Where required, we
+          use appropriate safeguards such as standard contractual clauses or an equivalent lawful transfer
+          mechanism, and we limit transfers to what is necessary to provide the service.
+        </p>
+      </section>
+
+      <section id="children" aria-labelledby="children-title">
+        <h2 id="children-title"><span class="section-number">10</span> Children</h2>
+        <p>
+          The service is not directed to children under 13, and you must not create an account if you are
+          under 13. If you are below the age of digital consent in your country, you may use the service
+          only with the involvement and consent of a parent or guardian. If we learn that a child has
+          provided personal data in violation of this policy, we will take reasonable steps to delete it.
+        </p>
+      </section>
+
+      <section id="changes" aria-labelledby="changes-title">
+        <h2 id="changes-title"><span class="section-number">11</span> Changes to this policy</h2>
+        <p>
+          We may update this policy to reflect changes to the service, our practices or the law. The
+          &ldquo;Last updated&rdquo; date at the top shows when the current version took effect. If a
+          change is material, we will provide a prominent notice in the app or by email before it takes
+          effect. Continuing to use the service after the effective date means you accept the updated
+          policy.
+        </p>
+      </section>
+
+      <section id="contact" aria-labelledby="contact-title">
+        <h2 id="contact-title"><span class="section-number">12</span> Contact</h2>
+        <p>
+          For privacy questions, data requests, security reports or complaints, contact the operator:
+        </p>
+        <div class="contact-card">
+          <div>
+            <strong>MAP Digital ID — ChatBot AI</strong>
+            <p>Email: <a href="mailto:jonathanwidsam@gmail.com">jonathanwidsam@gmail.com</a></p>
+            <p>Service: <a href="https://chat.michaelap.my.id">chat.michaelap.my.id</a></p>
+          </div>
+          <a class="button" href="mailto:jonathanwidsam@gmail.com">Email us</a>
+        </div>
+      </section>
+    </article>
+  </main>
+
+  <footer class="legal-footer">
+    <div class="legal-footer-inner">
+      <p>&copy; 2026 MAP Digital ID. ChatBot AI.</p>
+      <nav aria-label="Footer links">
+        <a href="/privacy.html">Privacy Policy</a>
+        <a href="/terms.html">Terms of Service</a>
+        <a href="/">Open ChatBot AI</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>

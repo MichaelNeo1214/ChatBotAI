@@ -14,7 +14,7 @@
    opened" with nothing to act on. */
 'use strict';
 
-const CACHE_NAME = 'chatbotai-static-v21';
+const CACHE_NAME = 'chatbotai-static-v22';
 const OFFLINE_URL = '/index.html';
 
 // Everything is served from this origin (see vendor/). Nothing here needs a
@@ -23,9 +23,12 @@ const OFFLINE_URL = '/index.html';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
+  '/privacy.html',
+  '/terms.html',
   '/manifest.json',
   '/css/fonts.css',
   '/css/style.css',
+  '/css/legal.css',
   '/js/markdown-math.js',
   '/js/pdfjs-init.js',
   '/js/settings.js',

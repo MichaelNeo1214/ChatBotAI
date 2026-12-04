@@ -101,6 +101,10 @@ function serveStatic(app: express.Express): void {
     app.use(`/${mount}`, express.static(path.join(ROOT_DIR, mount), { index: false }));
   }
 
+  // STATIC_FILES includes the public legal pages (privacy.html and
+  // terms.html). They are registered here, outside every /api guard, so they
+  // answer 200 without a session — the OAuth branding review and the sign-in
+  // footer both fetch them before a user has an account.
   for (const file of STATIC_FILES) {
     app.get(`/${file}`, (_req: Request, res: Response) => {
       res.sendFile(path.join(ROOT_DIR, file), (err?: Error) => {

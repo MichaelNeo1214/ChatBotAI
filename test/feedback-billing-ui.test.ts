@@ -290,7 +290,7 @@ describe('frontend surfaces', () => {
   });
 
   it('precaches the new scripts and bumps the cache name', () => {
-    assert.match(sw, /CACHE_NAME = 'chatbotai-static-v21'/);
+    assert.match(sw, /CACHE_NAME = 'chatbotai-static-v22'/);
     assert.match(sw, /'\/js\/integrations\.js'/);
     assert.match(sw, /'\/js\/billing-feedback\.js'/);
   });

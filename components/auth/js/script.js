@@ -465,7 +465,7 @@ function LoginSignupComponent() {
     const Footer = (
         <div style={{ marginTop: "0.85rem", fontSize: "0.75rem", color: "#666", lineHeight: 1.5, textAlign: "center" }}>
             By proceeding, you agree to creating an account<br />subject to our{" "}
-            <a href="#" style={{ color: "#888" }}>Terms of Service</a> and <a href="#" style={{ color: "#888" }}>Privacy Policy</a>.
+            <a href="/terms.html" style={{ color: "#888" }}>Terms of Service</a> and <a href="/privacy.html" style={{ color: "#888" }}>Privacy Policy</a>.
         </div>
     );
 
