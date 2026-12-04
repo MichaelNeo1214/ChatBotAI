@@ -460,7 +460,9 @@ function LoginSignupComponent() {
     };
 
     const Logo = (
-        <div style={{ background: "#111", width: 44, height: 44, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "1.15rem", marginBottom: "0.75rem", border: "1px solid #333" }}>CB</div>
+        <div style={{ width: 44, height: 44, borderRadius: "50%", overflow: "hidden", marginBottom: "0.75rem", border: "1px solid #333" }}>
+            <img src="/icons/icon.jpg" alt="Logo" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        </div>
     );
     const Footer = (
         <div style={{ marginTop: "0.85rem", fontSize: "0.75rem", color: "#666", lineHeight: 1.5, textAlign: "center" }}>

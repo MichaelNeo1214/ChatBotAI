@@ -504,7 +504,7 @@ td:first-child {
   border: 1px solid var(--border-strong);
   border-radius: 999px;
   background: var(--text);
-  color: #050506;
+  color: #000;
   font-size: 0.82rem;
   font-weight: 600;
   text-decoration: none;
