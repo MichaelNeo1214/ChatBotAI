@@ -1022,6 +1022,17 @@
                 }
             }
 
+            // Drawers that fetch account-only data (tasks, image library) may be
+            // opened before /auth/me finishes. They listen for this so a guest
+            // placeholder is replaced by real data once the session is known.
+            function notifyAuthChanged() {
+                try {
+                    window.dispatchEvent(new CustomEvent('chatbot:auth-changed', {
+                        detail: { user: currentUser }
+                    }));
+                } catch (e) {}
+            }
+
             // ===== SERVER CAPABILITIES =====
             // Declared here, above every caller, because `let` is in the temporal
             // dead zone until this statement runs. refreshAuth() is invoked
@@ -1092,6 +1103,7 @@
                 // of the app reads currentUser, so this single assignment is
                 // what guarantees a clean, unauthenticated state.
                 currentUser = user || null;
+                notifyAuthChanged();
                 applyOwner();
                 // The active thread belongs to whoever owned it. When the owner
                 // changes (guest -> account, or account -> account) the open
@@ -1134,6 +1146,7 @@
                     await fetch(API_BASE + '/auth/logout', { method: 'POST', credentials: 'same-origin' });
                 } catch (e) {}
                 currentUser = null;
+                notifyAuthChanged();
                 applyOwner();
                 appliedOwner = ownerKey();
                 renderFooter();

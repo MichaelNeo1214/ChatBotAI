@@ -101,6 +101,15 @@
         return body || {};
     }
 
+    // Every library route is account-scoped and answers 401 for a guest, so a
+    // request only produces console noise the drawer already replaces with its
+    // sign-in message. If the auth module has not loaded yet, still try:
+    // failing open is better than hiding a working library.
+    function signedIn() {
+        if (!window.ChatBotAuth || typeof window.ChatBotAuth.getUser !== 'function') return true;
+        return !!window.ChatBotAuth.getUser();
+    }
+
     function download(source, filename) {
         var href = safeImageSource(source);
         if (!href) return;
@@ -753,6 +762,11 @@
         if (!host) return;
 
         state.libraryQuery = query || '';
+        if (!signedIn()) {
+            host.textContent = '';
+            text(status, 'Sign in to keep an image library.');
+            return;
+        }
         host.textContent = 'Loading…';
         if (status) status.textContent = '';
 
@@ -1112,6 +1126,13 @@
 
     bindMaskCanvas();
     capabilities();
+
+    // The library can be opened while /auth/me is still in flight, leaving the
+    // guest placeholder on screen. Reload once the session is known.
+    window.addEventListener('chatbot:auth-changed', function () {
+        var drawer = byId('imageLibraryDrawer');
+        if (drawer && !drawer.hidden) loadLibrary(state.libraryQuery);
+    });
 
     window.ChatBotImages = {
         available: function () { return unavailableReason() === ''; },

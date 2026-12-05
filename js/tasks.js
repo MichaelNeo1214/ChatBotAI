@@ -46,6 +46,15 @@
         return document.getElementById(id);
     }
 
+    // Every task endpoint requires a session. Asking without one only produces
+    // a 401 that the drawer already renders as "Sign in", so wait until auth
+    // has confirmed a user. If the auth module has not loaded yet, still try:
+    // failing open is better than hiding a working feature.
+    function signedIn() {
+        if (!global.ChatBotAuth || typeof global.ChatBotAuth.getUser !== 'function') return true;
+        return !!global.ChatBotAuth.getUser();
+    }
+
     function esc(value) {
         return String(value == null ? '' : value)
             .replace(/&/g, '&amp;')
@@ -178,6 +187,15 @@
     }
 
     async function loadTasks() {
+        if (!signedIn()) {
+            state.signedOut = true;
+            state.tasks = [];
+            renderTasks();
+            return;
+        }
+        // A previous guest visit set signedOut; a confirmed session must clear
+        // it or the list would keep showing the sign-in message after login.
+        state.signedOut = false;
         try {
             var body = await request('?limit=100');
             state.tasks = body.tasks || [];
@@ -487,6 +505,13 @@
         if (get('taskTimezone') && get('taskTimezone').value.trim() === '') {
             get('taskTimezone').value = localZone();
         }
+
+        // The drawer can open while /auth/me is still in flight, leaving the
+        // guest placeholder on screen. Reload once the session is known.
+        global.addEventListener('chatbot:auth-changed', function () {
+            var drawer = get('tasksDrawer');
+            if (drawer && !drawer.hidden) loadTasks();
+        });
     }
 
     if (document.readyState === 'loading') {

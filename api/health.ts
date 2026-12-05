@@ -13,24 +13,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { config } from '../src/config.ts';
 import { DEFAULT_MODEL_LABEL } from '../src/providers/presets.ts';
 import { isDemoProvider } from '../src/providers/index.ts';
-import { getPublicSupabaseConfig, supabaseIsConfigured } from '../src/supabase-url.ts';
+import { getPublicSupabaseConfig } from '../src/supabase-url.ts';
 
 type Req = IncomingMessage;
 type Res = ServerResponse;
-
-/**
- * Whether accounts are usable on this deployment.
- *
- * Exposed so the frontend can discover it once instead of probing
- * /api/auth/me on every page load and logging a 404 each time.
- *
- * Reuses the same URL normalisation as the auth handler: a SUPABASE_URL
- * pasted with /rest/v1 still means accounts ARE configured, and reporting
- * otherwise would hide a working deployment behind a 'not enabled' banner.
- */
-function isAuthConfigured(): boolean {
-  return supabaseIsConfigured();
-}
 
 export default function handler(req: Req, res: Res): void {
   if ((req.method ?? 'GET').toUpperCase() === 'OPTIONS') {
@@ -58,13 +44,19 @@ export default function handler(req: Req, res: Res): void {
       provider: isDemoProvider() ? 'mock' : config.provider.name,
       defaultModel: DEFAULT_MODEL_LABEL,
       demo: isDemoProvider(),
-      /** Accounts are optional; the app works as a guest when this is false. */
-      auth: isAuthConfigured(),
       /**
-       * Server-side conversation storage. The serverless build keeps nothing,
-       * so this is always false here and the frontend stops asking for a list
-       * endpoint that does not exist.
+       * Accounts are always available: sign-in is served by the same Express
+       * engine as every other route (api/[...path].ts), not by Supabase.
+       * Supabase is only used for optional cloud sync.
        */
+      auth: true,
+      /**
+       * Server-side conversation storage. Every /api/conversations route is
+       * served by the same Express engine as auth (api/[...path].ts), so the
+       * serverless build has it too. Reporting false made signed-in users stay
+       * in local-only mode and never import their account chats.
+       */
+      conversations: true,
       // The browser needs the project URL and the publishable anon key to talk
       // to Supabase directly. The anon key is public by design and Row Level
       // Security is what protects the rows.
@@ -74,7 +66,6 @@ export default function handler(req: Req, res: Res): void {
       // anyone who opened devtools. getPublicSupabaseConfig() also rejects a
       // service-role key that was pasted into SUPABASE_ANON_KEY by mistake.
       supabase: getPublicSupabaseConfig(),
-      conversations: false,
       uptimeSeconds: Math.round(process.uptime()),
     }),
   );
