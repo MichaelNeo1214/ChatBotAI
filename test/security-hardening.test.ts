@@ -176,7 +176,7 @@ describe('vendored dependency versions', () => {
 
   it('waits for the asynchronous PDF.js module before extracting text', () => {
     const script = read('js/script.js');
-    assert.match(script, /window\.pdfjsReady/, 'script.js must await window.pdfjsReady');
+    assert.match(script, /ChatBotPDF\.loadPDF/, 'script.js must call ChatBotPDF.loadPDF');
     assert.match(script, /useWasm:\s*false/, 'text extraction must not fetch optional WASM assets');
   });
 });

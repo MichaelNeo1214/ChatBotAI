@@ -44,6 +44,21 @@
             && typeof global.katex.renderToString === 'function';
     }
 
+    /** Load KaTeX on demand (only the first time math is actually rendered). */
+    var katexPromise = null;
+    function loadKatex() {
+        if (katexPromise) return katexPromise;
+        katexPromise = new Promise(function (resolve) {
+            if (!global.document) { resolve(); return; }
+            var el = global.document.createElement('script');
+            el.src = '/vendor/katex/0.16.11/katex.min.js';
+            el.onload = function () { resolve(); };
+            el.onerror = function () { resolve(); }; // degrade gracefully
+            (global.document.head || global.document.documentElement).appendChild(el);
+        });
+        return katexPromise;
+    }
+
     /**
      * Renders LaTeX to KaTeX markup, or to escaped source when KaTeX is absent.
      *
@@ -64,6 +79,11 @@
             } catch (e) {
                 // A malformed expression must degrade, not break the reply.
             }
+        } else {
+            // KaTeX is not loaded yet: kick off the lazy load so the next
+            // message with math renders properly. This message degrades to
+            // raw LaTeX wrapped in <code class="math-raw">.
+            loadKatex();
         }
         return '<code class="math-raw">' + escapeHtml(tex) + '</code>';
     }

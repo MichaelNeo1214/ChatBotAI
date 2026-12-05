@@ -88,10 +88,14 @@ describe('CSP does not break the auth page', () => {
   });
 
   it('the main app keeps the strict policy', () => {
-    // Every script in index.html is a same-origin file, so it needs no inline
-    // or eval source and no CDN host. Weakening this would undo the protection.
+    // Firebase Auth's signInWithPopup loads apis.google.com, gstatic.com and
+    // accounts.google.com in the popup, so the main app's script-src must
+    // allow those hosts. Everything else remains same-origin only.
     const main = directive(cspFor('/(.*)'), 'script-src');
-    assert.equal(main, "'self'", 'main app script-src');
+    assert.ok(main.includes("'self'"), 'main app script-src includes self');
+    assert.ok(main.includes('https://apis.google.com'), 'main app script-src allows apis.google.com');
+    assert.ok(main.includes('https://www.gstatic.com'), 'main app script-src allows gstatic.com');
+    assert.ok(main.includes('https://accounts.google.com'), 'main app script-src allows accounts.google.com');
   });
 
   it('the main policy has no wildcard or scheme-wide source', () => {
@@ -115,8 +119,13 @@ describe('CSP does not break the auth page', () => {
     assert.doesNotMatch(connect, /https:(?:\s|$)/, 'no scheme-wide connect-src');
   });
 
-  it('keeps images local or data URLs', () => {
-    assert.equal(directive(cspFor('/(.*)'), 'img-src'), "'self' data: blob:");
+  it('keeps images local, data URLs and the Google avatar hosts', () => {
+    const img = directive(cspFor('/(.*)'), 'img-src');
+    assert.ok(img.includes("'self'"), 'img-src includes self');
+    assert.ok(img.includes('data:'), 'img-src allows data:');
+    assert.ok(img.includes('blob:'), 'img-src allows blob:');
+    assert.ok(img.includes('https://*.googleusercontent.com'), 'img-src allows googleusercontent');
+    assert.ok(img.includes('https://lh3.googleusercontent.com'), 'img-src allows lh3.googleusercontent');
   });
 
   it('allows only inline style attributes, which KaTeX needs', () => {

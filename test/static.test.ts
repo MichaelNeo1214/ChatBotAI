@@ -251,10 +251,13 @@ describe('static file serving', () => {
       // /api rewrites exist for a different reason: a Vercel catch-all function
       // only matches one path segment, so every engine subpath has to be pointed
       // at it explicitly. Only the client-side routes serve the app shell.
-      if (rewrite.source.startsWith('/api/')) {
+      // /api/bootstrap is a dedicated function (aggregate boot configs), not
+      // routed through the engine catch-all and not rewritten to index.html.
+      if (rewrite.source.startsWith('/api/') && rewrite.source !== '/api/bootstrap') {
         assert.equal(rewrite.destination, '/api/[...path]', `${rewrite.source} must reach the engine`);
         continue;
       }
+      if (rewrite.source === '/api/bootstrap') continue;
       assert.equal(rewrite.destination, '/index.html');
     }
   });

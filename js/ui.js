@@ -194,13 +194,9 @@
      * persistent banner rather than passed off as a working free tier.
      */
     function checkServerStatus() {
-        if (!global.fetch) return Promise.resolve(null);
+        if (!global.fetch || !global.ChatBotBoot) return Promise.resolve(null);
 
-        return global.fetch('/api/health', { headers: { Accept: 'application/json' } })
-            .then(function (res) {
-                if (!res.ok) throw new Error('HTTP ' + res.status);
-                return res.json();
-            })
+        return global.ChatBotBoot.bootHealth()
             .then(function (info) {
                 if (!info || info.demo !== true) return info;
                 renderDemoBanner(info);

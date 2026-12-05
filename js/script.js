@@ -1050,14 +1050,11 @@
             async function serverCapabilitiesOnce() {
                 if (serverCapabilities) return serverCapabilities;
                 try {
-                    const res = await fetch(API_BASE + '/health', { headers: { Accept: 'application/json' } });
-                    if (res.ok) {
-                        const info = await res.json();
-                        serverCapabilities = {
-                            auth: !!(info && info.auth === true),
-                            conversations: !!(info && info.conversations === true)
-                        };
-                    }
+                    const info = await window.ChatBotBoot.bootHealth();
+                    serverCapabilities = {
+                        auth: !!(info && info.auth === true),
+                        conversations: !!(info && info.conversations === true)
+                    };
                 } catch (e) {
                     // Offline or cold-starting. Leave null so the next call retries.
                 }
@@ -1083,13 +1080,12 @@
                 let user = null;
                 if (available) {
                     try {
-                        const r = await fetch(API_BASE + '/auth/me', { credentials: 'same-origin' });
-                        if (r.status === 404 || r.status === 503) {
-                            // The capability probe raced a deployment with no auth
-                            // function. Stop asking for the rest of this session.
+                        const d = await window.ChatBotBoot.bootAuthMe();
+                        if (d === null) {
+                            // /api/auth/me is missing or returned non-2xx: stop asking
+                            // for the rest of this session.
                             if (serverCapabilities) serverCapabilities.auth = false;
-                        } else if (r.ok) {
-                            const d = await r.json();
+                        } else {
                             user = d && d.user ? d.user : null;
                         }
                     } catch (e) {
@@ -1896,6 +1892,8 @@ function mmNeedsVisionModel() {
                 try {
                     const capabilities = await serverCapabilitiesOnce();
                     if (!capabilities || !capabilities.conversations) return;
+                    // Only an account owner has server-side conversations to import.
+                    if (!currentUser) return;
 
                     const res = await fetch(API_BASE + '/conversations', { credentials: 'same-origin' });
                     if (!res.ok) return;
@@ -4761,16 +4759,12 @@ function applyTheme() {
             const RAG_MAX_PAGES = 50;                     // stop early on very long PDFs
             const RAG_MAX_BYTES = 25 * 1024 * 1024;       // refuse files above 25 MB
 
-            // js/pdfjs-init.js starts the ESM import and stores the promise on
-            // `window.pdfjsReady`. Awaiting it means a PDF attached before the
-            // module finishes loading still works instead of reporting that
-            // pdf.js is unavailable.
             async function getPdfjsLib() {
                 if (window.pdfjsLib && typeof window.pdfjsLib.getDocument === 'function') {
                     return window.pdfjsLib;
                 }
-                if (window.pdfjsReady && typeof window.pdfjsReady.then === 'function') {
-                    return await window.pdfjsReady;
+                if (window.ChatBotPDF && typeof window.ChatBotPDF.loadPDF === 'function') {
+                    return await window.ChatBotPDF.loadPDF();
                 }
                 return null;
             }

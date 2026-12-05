@@ -461,7 +461,7 @@ function LoginSignupComponent() {
 
     const Logo = (
         <div style={{ width: 44, height: 44, borderRadius: "50%", overflow: "hidden", marginBottom: "0.75rem", border: "1px solid #333" }}>
-            <img src="/icons/icon.jpg" alt="Logo" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            <img src="/icons/icon-192.png" alt="Logo" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
         </div>
     );
     const Footer = (

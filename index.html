@@ -10,7 +10,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="ChatBot AI">
     <link rel="apple-touch-icon" href="icons/icon-192.png">
-    <link rel="icon" href="icons/icon.jpg" type="image/png">
+    <link rel="icon" href="icons/icon-192.png" type="image/png" sizes="192x192">
+    <link rel="icon" href="icons/icon-512.png" type="image/png" sizes="512x512">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/icon-512.png" sizes="512x512">
     <title>ChatBot AI</title>
     <meta name="description" content="ChatBot AI - Your intelligent assistant">
     <meta name="keywords" content="ChatBot, AI, Assistant, Chat, OpenAI, GPT-4, Gemini, Claude">
@@ -217,7 +220,7 @@
             <div class="chat-container">
                 <!-- Welcome -->
                 <div class="welcome" id="welcomeScreen">
-                    <img src="icons/icon.jpg" alt="" aria-hidden="true" style="display: block; width: 64px; height: 64px; object-fit: contain; margin: 0 auto 20px;">
+                    <img src="icons/icon-192.png" alt="" aria-hidden="true" style="display: block; width: 64px; height: 64px; object-fit: contain; margin: 0 auto 20px;">
                     <h1 data-i18n="welcomeTitle">How can I help you today?</h1>
                     <p data-i18n="welcomeSubtitle">Ask me anything. I can help with coding, writing, analysis, and more.</p>
                     <div class="quick-actions">
@@ -685,7 +688,7 @@
 
     <!-- Files & Knowledge Drawer -->
     <div class="kb-overlay" id="knowledgeDrawer" hidden>
-        <aside class="kb-panel" role="dialog" aria-modal="true" aria-label="Files and knowledge bases">
+        <div class="kb-panel" role="dialog" aria-modal="true" aria-label="Files and knowledge bases">
             <header class="kb-head">
                 <h2>Files &amp; knowledge</h2>
                 <button class="btn-close-settings" id="knowledgeClose" type="button" aria-label="Close files and knowledge">
@@ -730,7 +733,7 @@
             </section>
 
             <div class="kb-status" id="knowledgeStatus" role="status" aria-live="polite"></div>
-        </aside>
+        </div>
     </div>
 
     <!-- Page preview -->
@@ -2736,14 +2739,12 @@ South,Feb,1400</textarea>
 
     <script defer src="vendor/dompurify/3.4.17/purify.min.js"></script>
     <!-- pdf.js: extracts text from uploaded PDFs entirely client-side (lightweight RAG).
-         v6 is ESM-only, so js/pdfjs-init.js imports the module and exposes a
-         ready-promise while keeping the rest of the page on classic scripts. -->
+         v6 is ESM-only, so js/pdfjs-init.js exposes an on-demand loadPDF()
+         instead of importing the module at page load. -->
     <script defer src="js/pdfjs-init.js"></script>
     <!-- Supabase: optional cloud sync (auth + Postgres). IndexedDB stays the UI source of truth. -->
-    <!-- KaTeX: renders $...$ and $$...$$ in replies. Optional - the Markdown
-         pipeline falls back to showing raw LaTeX when it is absent. -->
-    <script defer src="vendor/katex/0.16.11/katex.min.js"></script>
-    <!-- LaTeX delimiter rules; must load before script.js consumes them. -->
+    <!-- KaTeX: renders $...$ and $$...$$ in replies. Optional - loaded on demand
+         the first time a message contains LaTeX, so most page views never fetch it. -->
     <script defer src="js/markdown-math.js"></script>
     <!-- Single source of truth for every user preference. -->
     <script defer src="js/settings.js"></script>
@@ -2758,6 +2759,9 @@ South,Feb,1400</textarea>
     <script defer src="js/lightbox.js"></script>
     <!-- Conversation titling: AI summary with a local keyword fallback. -->
     <script defer src="js/title.js"></script>
+    <!-- Boot-time fetch dedup cache: /api/health, /api/auth/me, /api/bootstrap are
+         requested once per load no matter how many modules ask. -->
+    <script defer src="js/boot.js"></script>
     <!-- Must load first: installs the global error boundary before anything can throw. -->
     <script defer src="js/ui.js"></script>
     <!-- Message-tree engine client: model catalog, branch switcher, Temporary
