@@ -33,6 +33,8 @@
 
 <body>
 
+    <canvas id="winterfallCanvas" aria-hidden="true"></canvas>
+
     <!-- Sidebar Toggle (single fixed icon, top-left, like Gemini) -->
     <button class="btn-toggle-sidebar" id="btnOpenSidebar" aria-label="Toggle sidebar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
@@ -3011,6 +3013,7 @@ South,Feb,1400</textarea>
     <script defer src="js/developer-api.js"></script>
     <!-- Account security: email verification, optional TOTP MFA, retention policy. -->
     <script defer src="js/account-security.js"></script>
+    <script defer src="js/winterfall.js"></script>
     <script defer src="js/script.js"></script>
     <!-- Integration connect dialog -->
     <div class="drawer-overlay" id="integrationModal" hidden>
